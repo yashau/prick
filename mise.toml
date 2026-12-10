@@ -77,6 +77,11 @@ rust = [
 "aqua:rustsec/rustsec/cargo-audit" = "0.23.0"
 "aqua:crate-ci/typos" = "1.52.2"
 "aqua:rhysd/actionlint" = "1.7.12"
+# actionlint shellchecks every `run:` script, but only when it finds a
+# `shellcheck` on PATH; with none it skips the check without a word, and with
+# whatever the machine happens to carry it applies that version's rules. Pinned
+# so `lint:actions` checks the same scripts the same way on every machine.
+"aqua:koalaman/shellcheck" = "0.12.0"
 "aqua:zizmorcore/zizmor" = "1.32.0"
 "aqua:suzuki-shunsuke/pinact" = "5.0.2"
 "aqua:evilmartians/lefthook" = "2.2.2"

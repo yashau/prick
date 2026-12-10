@@ -100,7 +100,11 @@ jobs:
           set -euo pipefail
           version="${REF_NAME#docs-v}"
           # The tag is the only input, so it is validated rather than trusted.
-          if ! printf '%s' "$version" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
+          # Matched against the whole string in bash itself: piping into `grep -q`
+          # under pipefail can fail the pipeline when grep exits before printf has
+          # written, and grep would accept a value that is valid on one line only.
+          calver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+          if ! [[ "$version" =~ $calver ]]; then
             echo "::error::${REF_NAME} is not a CalVer docs tag (expected docs-vYYYY.MMDD.N with no leading zeros)."
             exit 1
           fi
