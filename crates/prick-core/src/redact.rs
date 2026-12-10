@@ -109,22 +109,49 @@ pub fn fingerprints_match(a: &str, b: &str) -> bool {
 /// Applied as a last line of defence to text that is about to be shown --
 /// a subprocess's output, a server error body, a panic message.
 ///
-/// Secrets are substituted **longest first**. Replacing shortest-first leaves
-/// fragments behind whenever one secret contains another: with secrets `ab` and
-/// `abcd`, the input `abcd` would otherwise become `[redacted]cd`, and those
-/// two surviving characters are real secret material.
+/// Every character inside **any** occurrence of **any** secret is covered, and
+/// each run of covered characters becomes one placeholder. Covering first and
+/// substituting after is what makes the result independent of the order of the
+/// secrets and of how their occurrences overlap:
 ///
-/// Empty secrets are skipped; substituting one would insert a placeholder
-/// between every character.
+/// - With secrets `ab` and `abcd`, the input `abcd` is one run, not
+///   `[redacted]cd`.
+/// - With the secret `==`, the input `===` holds two overlapping occurrences
+///   and is one run, not `[redacted]=`.
+/// - A secret that happens to occur in the placeholder's own text, such as
+///   `e`, is never substituted into a placeholder, because placeholders are
+///   written after every occurrence has been found.
+///
+/// In each of those the characters left behind would be real secret material.
+///
+/// Empty secrets are skipped; an empty secret occurs everywhere and covers
+/// nothing.
 pub fn redact(haystack: &str, secrets: &[&str]) -> String {
-    let mut ordered: Vec<&str> = secrets.iter().copied().filter(|s| !s.is_empty()).collect();
-    ordered.sort_unstable_by_key(|s| std::cmp::Reverse(s.len()));
-    ordered.dedup();
+    let bytes = haystack.as_bytes();
+    let mut covered = vec![false; bytes.len()];
+    for secret in secrets.iter().filter(|s| !s.is_empty()) {
+        let needle = secret.as_bytes();
+        for start in 0..bytes.len().saturating_sub(needle.len() - 1) {
+            if bytes[start..].starts_with(needle) {
+                covered[start..start + needle.len()].fill(true);
+            }
+        }
+    }
 
-    let mut out = haystack.to_owned();
-    for secret in ordered {
-        if out.contains(secret) {
-            out = out.replace(secret, PLACEHOLDER);
+    // A secret is a whole string, so each occurrence begins and ends on a
+    // character boundary: a character is covered entirely or not at all, and
+    // looking at its first byte is enough.
+    let mut out = String::with_capacity(haystack.len());
+    let mut in_run = false;
+    for (index, ch) in haystack.char_indices() {
+        if covered[index] {
+            if !in_run {
+                out.push_str(PLACEHOLDER);
+            }
+            in_run = true;
+        } else {
+            out.push(ch);
+            in_run = false;
         }
     }
     out
@@ -195,6 +222,23 @@ mod tests {
         let out = redact("abcd", &["ab", "abcd"]);
         assert_eq!(out, PLACEHOLDER);
         assert!(!out.contains("cd"));
+    }
+
+    #[test]
+    fn overlapping_occurrences_of_one_secret_leave_no_fragment() {
+        // Found by the `redact` fuzz target. A left-to-right replace consumes
+        // the first `==` of `===` and never sees the second, which overlaps
+        // it, so one `=` of secret material survived.
+        assert_eq!(redact("+++===", &["=="]), "+++[redacted]");
+        assert_eq!(redact("xababay", &["aba"]), "x[redacted]y");
+    }
+
+    #[test]
+    fn a_shorter_secret_never_rewrites_a_placeholder() {
+        // A secret that occurs inside PLACEHOLDER's own text was substituted
+        // into the placeholders an earlier, longer secret left behind.
+        assert_eq!(redact("ab", &["ab", "e"]), PLACEHOLDER);
+        assert_eq!(redact("ab e", &["ab", "e"]), "[redacted] [redacted]");
     }
 
     #[test]

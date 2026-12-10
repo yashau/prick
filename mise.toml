@@ -93,6 +93,12 @@ rust = [
 # this still resolves to a prebuilt release binary rather than a source build.
 "cargo:cargo-auditable" = "0.7.7"
 
+# cargo-fuzz drives the libFuzzer targets in fuzz/. No aqua package either, so
+# it comes the same way as cargo-auditable: a prebuilt release binary where the
+# project publishes one, a source build where it does not. It runs on the
+# miri nightly above -- see `fuzz` below -- rather than on a toolchain of its own.
+"cargo:cargo-fuzz" = "0.13.2"
+
 # ---------------------------------------------------------------------------
 # ENVIRONMENT
 # ---------------------------------------------------------------------------

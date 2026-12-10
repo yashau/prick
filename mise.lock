@@ -240,6 +240,10 @@ provenance = "github-attestations"
 version = "0.7.7"
 backend = "cargo:cargo-auditable"
 
+[[tools."cargo:cargo-fuzz"]]
+version = "0.13.2"
+backend = "cargo:cargo-fuzz"
+
 [[tools.node]]
 version = "26.13.1"
 backend = "core:node"

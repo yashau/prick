@@ -1,0 +1,146 @@
+# The libFuzzer targets for prick's parsers and formatters.
+#
+# A crate of its own, outside the cargo workspace: cargo-fuzz builds with a
+# nightly toolchain and sanitizer flags the workspace never sees, and its
+# dependencies (libfuzzer-sys, arbitrary) have no place in the CLI's
+# Cargo.lock. The empty `[workspace]` table makes this directory its own
+# workspace root with its own Cargo.lock. Every gate that reads the root
+# workspace reads this one by name as well; see the FUZZ section of mise.toml.
+#
+# `mise run fuzz` runs every target briefly; `mise run fuzz:one <target>` runs
+# one for as long as you ask.
+
+[package]
+name = "prick-fuzz"
+description = "libFuzzer targets for prick's parsers and formatters."
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.97"
+license = "MIT"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+
+[dependencies]
+arbitrary = { version = "1", features = ["derive"] }
+libfuzzer-sys = "0.4"
+percent-encoding = "2.3"
+serde_json = "1"
+
+prick-api = { path = "../crates/prick-api" }
+prick-auth = { path = "../crates/prick-auth" }
+prick-core = { path = "../crates/prick-core" }
+
+# The reference decoders every target checks prick's output against. One
+# library rather than a copy per target, so it is compiled, linted and unit
+# tested once, on stable, by `mise run test:fuzz`.
+[lib]
+path = "src/lib.rs"
+doctest = false
+
+[[bin]]
+name = "calver"
+path = "fuzz_targets/calver.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "callback"
+path = "fuzz_targets/callback.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "config"
+path = "fuzz_targets/config.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "dotenv"
+path = "fuzz_targets/dotenv.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "keyname"
+path = "fuzz_targets/keyname.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "names"
+path = "fuzz_targets/names.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "redact"
+path = "fuzz_targets/redact.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "render"
+path = "fuzz_targets/render.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "response"
+path = "fuzz_targets/response.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "url"
+path = "fuzz_targets/url.rs"
+test = false
+doc = false
+bench = false
+
+# The workspace's lints, restated: a table outside the workspace cannot
+# inherit them. Identical except that `panic` is not denied, because a panic
+# is how a fuzz target reports a broken property -- every one of them says so
+# with `assert!` or `panic!` and a message naming the property.
+[lints.rust]
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+trivial_casts = "warn"
+trivial_numeric_casts = "warn"
+unreachable_pub = "warn"
+unsafe_code = "warn"
+unused_qualifications = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+
+# The same stdout/stderr discipline as the workspace. A target that printed an
+# input would print secret-shaped bytes into a CI log; libFuzzer itself writes
+# the crashing input to a file, which is the only place it belongs.
+print_stdout = "deny"
+print_stderr = "deny"
+
+dbg_macro = "deny"
+exit = "deny"
+mem_forget = "deny"
+todo = "deny"
+unimplemented = "deny"
+unwrap_used = "deny"
+
+module_name_repetitions = "allow"
+must_use_candidate = "allow"

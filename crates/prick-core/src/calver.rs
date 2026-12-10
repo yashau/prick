@@ -91,10 +91,15 @@ impl CalVer {
     ///
     /// # Errors
     ///
-    /// Returns [`ParseCalVerError::InvalidMonth`] or
-    /// [`ParseCalVerError::InvalidDay`] if the date does not exist. February
-    /// 29th is accepted only in leap years.
+    /// Returns [`ParseCalVerError::NotANumber`] for a year below 1000, which
+    /// has no four-digit spelling without a leading zero, and
+    /// [`ParseCalVerError::InvalidMonth`] or [`ParseCalVerError::InvalidDay`]
+    /// if the date does not exist. February 29th is accepted only in leap
+    /// years.
     pub fn new(year: u16, month: u8, day: u8, n: u32) -> Result<Self, ParseCalVerError> {
+        if year < 1000 {
+            return Err(YEAR_SHAPE);
+        }
         if !(1..=12).contains(&month) {
             return Err(ParseCalVerError::InvalidMonth { month: u32::from(month) });
         }
@@ -300,18 +305,20 @@ fn parse_padded(raw: &str, component: &'static str) -> Result<u32, ParseCalVerEr
     raw.parse().map_err(|_| ParseCalVerError::NotANumber { component, expected: "digits" })
 }
 
-/// Parses the year, which is always exactly four digits in both forms.
+/// What a year must look like, in both forms.
+///
+/// No leading zero, because the storage form is semver and its first component
+/// is the year: `0727.202.7` is not a semver version, and the year it holds is
+/// written back as `727`, which is not four digits.
+const YEAR_SHAPE: ParseCalVerError =
+    ParseCalVerError::NotANumber { component: "YYYY", expected: "4 digits with no leading zero" };
+
+/// Parses the year, which is always four digits with no leading zero.
 fn parse_year(raw: &str) -> Result<u16, ParseCalVerError> {
-    if raw.len() != 4 || !raw.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(ParseCalVerError::NotANumber {
-            component: "YYYY",
-            expected: "exactly 4 digits",
-        });
+    if raw.len() != 4 || !raw.bytes().all(|b| b.is_ascii_digit()) || raw.starts_with('0') {
+        return Err(YEAR_SHAPE);
     }
-    raw.parse().map_err(|_| ParseCalVerError::NotANumber {
-        component: "YYYY",
-        expected: "exactly 4 digits",
-    })
+    raw.parse().map_err(|_| YEAR_SHAPE)
 }
 
 /// Whether `year` is a leap year in the proleptic Gregorian calendar.
@@ -493,6 +500,19 @@ mod tests {
         let json = serde_json::to_string(&v).unwrap();
         assert_eq!(json, r#""2026.105.0""#);
         assert_eq!(serde_json::from_str::<CalVer>(&json).unwrap(), v);
+    }
+
+    #[test]
+    fn a_year_below_1000_is_refused_in_both_forms() {
+        // Found by the `calver` fuzz target. The storage form writes the year
+        // without padding, so `0727.202.7` was accepted and then written back
+        // as `727.202.7`, which this parser refuses -- a serialised CalVer
+        // that could not be deserialised.
+        assert_eq!(CalVer::parse("0727.202.7"), Err(YEAR_SHAPE));
+        assert_eq!(CalVer::parse_human("0727.02.02.7"), Err(YEAR_SHAPE));
+        assert_eq!(CalVer::new(727, 2, 2, 7), Err(YEAR_SHAPE));
+        assert_eq!(CalVer::new(999, 12, 31, 0), Err(YEAR_SHAPE));
+        assert!(CalVer::new(1000, 1, 1, 0).is_ok());
     }
 
     #[test]

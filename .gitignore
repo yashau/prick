@@ -59,3 +59,8 @@ mise.local.toml
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# --- Fuzzing ---------------------------------------------------------
+# libFuzzer writes its working corpus and any crashing input here.
+/fuzz/corpus/
+/fuzz/artifacts/
