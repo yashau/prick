@@ -43,7 +43,7 @@ env:
   # the Cloudflare deploy credentials. Same pin as ci.yml and cli-release.yml,
   # and the same reasoning; the longer note is in ci.yml, and the three move
   # together.
-  PINNED_MISE_VERSION: "2026.11.8"
+  PINNED_MISE_VERSION: "2026.12.5"
 
   # The version is derived from the tag, in UTC like everything else.
   TZ: UTC
@@ -74,7 +74,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
           # Caching is off in BOTH directions because this workflow holds
