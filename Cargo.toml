@@ -96,7 +96,7 @@ toml = "1"
 
 libc = "0.2"
 which = "8"
-windows-sys = "0.61"
+windows-sys = "0.101"
 
 # dev-only
 # reqwest's own request/response types are built from `http`, so a test can hand
