@@ -48,7 +48,7 @@ pub enum CliError {
 
     /// A secret set could not be rendered in the requested format.
     #[error(transparent)]
-    Format(#[from] prick_core::format::FormatError),
+    Format(#[from] FormatError),
 
     /// A scope string could not be parsed.
     #[error(transparent)]
