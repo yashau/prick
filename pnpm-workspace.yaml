@@ -99,16 +99,17 @@ ignoredOptionalDependencies:
 # tools. Move the whole workspace at once when they support 7, rather than
 # splitting it across two compilers.
 #
-# @cloudflare/vitest-plugin pins its own wrangler and miniflare. Keep the
-# catalog's wrangler on the exact version the plugin release pins, so the Worker
-# suite and `wrangler dev` run one miniflare rather than two.
+# @cloudflare/vitest-plugin pins its own miniflare, and so does wrangler. Keep
+# the catalog's wrangler on the release that pins the same miniflare as the
+# plugin release, so the Worker suite and `wrangler dev` run one miniflare
+# rather than two.
 # -----------------------------------------------------------------------------
 catalog:
-  "@cloudflare/vitest-plugin": 1.8.2
+  "@cloudflare/vitest-plugin": 1.10.4
   typescript: 6.0.3
-  vite: 8.3.8
-  vitest: 5.1.0
-  wrangler: 4.162.0
+  vite: 8.4.1
+  vitest: 5.1.2
+  wrangler: 4.171.1
 
 # -----------------------------------------------------------------------------
 # Advisories that upstream cannot hand us a release for.
@@ -119,9 +120,10 @@ catalog:
 # actually in the advisory's range: when the graph stops producing one, the
 # entry stops matching and can be deleted.
 #
-# Each target version is one ALREADY IN THE LOCKFILE for another consumer, so
-# every entry deduplicates onto an existing copy rather than adding one, and
-# none is subject to the `minimumReleaseAge` cooldown above.
+# A target that is already in the lockfile for another consumer deduplicates
+# onto that copy rather than adding one. A target that is not must itself be
+# older than the `minimumReleaseAge` cooldown above, because an override is
+# not held back by it.
 #
 #   esbuild <=0.24.2 -- GHSA-67mh-4wv8-2f99
 #     The development server answers every origin with
@@ -136,6 +138,17 @@ catalog:
 # -----------------------------------------------------------------------------
 overrides:
   "esbuild@<0.25.0": "0.25.12"
+
+  #   css-what <8.1.0 -- GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff,
+  #   GHSA-4x64-245j-54h4
+  #     `parse()` and `stringify()` overflow the stack on deeply nested
+  #     selectors, and names may carry raw CSS delimiters through a round trip.
+  #     Build-time only: it arrives through `astro -> svgo`, which optimises the
+  #     docs site's own SVGs. svgo's latest release and css-select 6 both ask
+  #     for `^7.0.0`, and the 7.x line has no patched release. 8.0.0's one
+  #     breaking change is that the package is ESM only, and both consumers
+  #     are ESM.
+  "css-what@<8.1.0": "8.1.0"
 
   # Not an advisory: a pre-release kept out of the graph. `@napi-rs/wasm-runtime`
   # lists `@emnapi/core` and `@emnapi/runtime` as peers whose ranges admit both

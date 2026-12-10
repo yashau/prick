@@ -59,14 +59,8 @@ pnpm = "12.21.0"
 # Pinning the date keeps the miri job from breaking on unrelated PRs when a
 # rolling nightly regresses. `rust-src` is required by `cargo miri setup`.
 rust = [
-  { version = "1.100.0", components = [
-    "rustfmt",
-    "clippy",
-  ] },
-  { version = "nightly-2026-09-29", components = [
-    "miri",
-    "rust-src",
-  ], profile = "minimal" },
+  { version = "1.100.0", components = ["rustfmt", "clippy"] },
+  { version = "nightly-2026-09-29", components = ["miri", "rust-src"], profile = "minimal" },
 ]
 
 # Dev tools use the `aqua:` backend: prebuilt, checksum-verified binaries with
