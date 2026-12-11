@@ -92,7 +92,9 @@ pub fn short_instance(id: &str) -> &str {
 /// http). The path is kept as written. Two spellings of one server then
 /// compare equal, and comparison stays exact after that.
 pub fn normalize_url(url: &str) -> String {
-    let trimmed = url.trim().trim_end_matches('/');
+    // Whitespace and slashes go together, so `x/ /` loses both in one pass
+    // and normalising a normalised URL changes nothing.
+    let trimmed = url.trim().trim_end_matches(|ch: char| ch == '/' || ch.is_whitespace());
     let Some((scheme, rest)) = trimmed.split_once("://") else {
         return trimmed.to_owned();
     };
@@ -191,8 +193,15 @@ fn parse_server_url(url: &str) -> Result<(String, bool, String), UrlError> {
     if authority.contains('@') {
         return Err(UrlError::Userinfo { url: url.to_owned() });
     }
+    // Checked as typed as well as normalised: normalising has already dropped
+    // one default port, and `:443:443` must be refused rather than half-mended.
+    let typed = url.trim().split_once("://").map_or("", |(_, rest)| rest);
+    let typed = typed.split(['/', '?', '#']).next().unwrap_or("");
     let host = host_of_authority(authority);
-    if host.is_empty() {
+    if host.is_empty()
+        || !is_host_and_port(authority, host)
+        || !is_host_and_port(typed, host_of_authority(typed))
+    {
         return Err(UrlError::Malformed { url: url.to_owned() });
     }
     let host = host.to_owned();
@@ -209,6 +218,28 @@ pub fn host_of(url: &str) -> String {
     let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
     let authority = authority.rsplit_once('@').map_or(authority, |(_, host)| host);
     host_of_authority(authority).to_owned()
+}
+
+/// Whether an authority is its host and, at most, a numeric port.
+///
+/// No whitespace or control character in the host, and nothing after it but
+/// `:` and digits. Either would be stored as written and then read back
+/// differently: normalising drops a `:443` once, so `:443:443` becomes `:443`
+/// on the next pass, and a host of only whitespace trims away to nothing.
+fn is_host_and_port(authority: &str, host: &str) -> bool {
+    let after_host = match authority.strip_prefix('[') {
+        Some(bracketed) => match bracketed.split_once(']') {
+            Some((_, rest)) => rest,
+            // An unclosed bracket has no end to its host.
+            None => return false,
+        },
+        None => &authority[host.len()..],
+    };
+    let port_ok = after_host.is_empty()
+        || after_host
+            .strip_prefix(':')
+            .is_some_and(|port| !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()));
+    port_ok && !host.chars().any(|ch| ch.is_whitespace() || ch.is_control())
 }
 
 fn host_of_authority(authority: &str) -> &str {
