@@ -56,22 +56,23 @@ notice advisories against transitive crates.
 `build` is left out because `lint:rust` compiles every target already, and the only thing
 `build:rust` adds is `--release`, which the release workflow does on a tag.
 
-| Gate            | Covers                                                                                  | Narrow to                                                                                                                               |
-| --------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `bootstrap`     | Workspace dependencies + git hooks                                                      | `bootstrap:js`, `bootstrap:hooks`                                                                                                       |
-| `fmt:check`     | Fails if anything is unformatted                                                        | `fmt:check:rust`, `fmt:check:fuzz`, `fmt:check:js`                                                                                      |
-| `lint`          | clippy, Oxlint, svelte-check, astro check, actionlint, zizmor, pinact, typos, file size | `lint:rust`, `lint:fuzz`, `lint:js`, `lint:svelte`, `lint:docs`, `lint:actions`, `lint:zizmor`, `lint:pinact`, `lint:typos`, `lint:loc` |
-| `typecheck`     | TypeScript across the workspace                                                         | —                                                                                                                                       |
-| `test`          | Rust, doc, fuzz-reader, Worker, script, action, MCP and e2e-harness suites              | `test:rust`, `test:doc`, `test:fuzz`, `test:js`, `test:scripts`, `test:action`, `test:mcp`, `test:harness`                              |
-| `openapi:check` | Fails if `docs/openapi.json` is stale                                                   | regenerate with `openapi`                                                                                                               |
-| `deny`          | Licences, bans, advisories, the git-source ban                                          | `deny:rust`, `deny:fuzz`                                                                                                                |
-| `audit`         | Advisories against every dependency tree                                                | `audit:rust`, `audit:fuzz`, `audit:js`                                                                                                  |
-| `miri`          | The purity proof for `prick-core`                                                       | —                                                                                                                                       |
-| `fuzz`          | Every fuzz target for 60 seconds; fails on a crash, a hang or a broken property         | `fuzz:one <target> --seconds N`                                                                                                         |
-| `build`         | CLI, Worker bundle and MCP server                                                       | `build:rust`, `build:js`, `build:mcp`                                                                                                   |
-| `docs:build`    | The documentation site; a warning fails it                                              | —                                                                                                                                       |
-| `e2e`           | Playwright; `e2e:install` fetches the browsers first                                    | `e2e:install`, `e2e:install:deps`                                                                                                       |
-| `version:check` | Every manifest carries the same version                                                 | —                                                                                                                                       |
+| Gate             | Covers                                                                                                     | Narrow to                                                                                                                                                 |
+| ---------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bootstrap`      | Workspace dependencies + git hooks                                                                         | `bootstrap:js`, `bootstrap:hooks`                                                                                                                         |
+| `fmt:check`      | Fails if anything is unformatted                                                                           | `fmt:check:rust`, `fmt:check:fuzz`, `fmt:check:js`                                                                                                        |
+| `lint`           | clippy, Oxlint, svelte-check, astro check, actionlint, zizmor, pinact, typos, file size, fuzz lock in step | `lint:rust`, `lint:fuzz`, `lint:js`, `lint:svelte`, `lint:docs`, `lint:actions`, `lint:zizmor`, `lint:pinact`, `lint:typos`, `lint:loc`, `lint:fuzz-lock` |
+| `typecheck`      | TypeScript across the workspace                                                                            | —                                                                                                                                                         |
+| `test`           | Rust, doc, fuzz-reader, Worker, script, action, MCP and e2e-harness suites                                 | `test:rust`, `test:doc`, `test:fuzz`, `test:js`, `test:scripts`, `test:action`, `test:mcp`, `test:harness`                                                |
+| `openapi:check`  | Fails if `docs/openapi.json` is stale                                                                      | regenerate with `openapi`                                                                                                                                 |
+| `openapi:compat` | Fails if the API breaks a client of the latest `app-v` release                                             | —                                                                                                                                                         |
+| `deny`           | Licences, bans, advisories, the git-source ban                                                             | `deny:rust`, `deny:fuzz`                                                                                                                                  |
+| `audit`          | Advisories against every dependency tree                                                                   | `audit:rust`, `audit:fuzz`, `audit:js`                                                                                                                    |
+| `miri`           | The purity proof for `prick-core`                                                                          | —                                                                                                                                                         |
+| `fuzz`           | Every fuzz target for 60 seconds; fails on a crash, a hang or a broken property                            | `fuzz:one <target> --seconds N`                                                                                                                           |
+| `build`          | CLI, Worker bundle and MCP server                                                                          | `build:rust`, `build:js`, `build:mcp`                                                                                                                     |
+| `docs:build`     | The documentation site; a warning fails it                                                                 | —                                                                                                                                                         |
+| `e2e`            | Playwright; `e2e:install` fetches the browsers first                                                       | `e2e:install`, `e2e:install:deps`                                                                                                                         |
+| `version:check`  | Every manifest carries the same version                                                                    | —                                                                                                                                                         |
 
 `fuzz` runs on the date-pinned nightly that miri uses. Each target in `fuzz/fuzz_targets/` states
 the properties it checks in its header; most read prick's output back through a reference reader in
@@ -81,6 +82,8 @@ the starting inputs plus every input that once found a bug, so each run replays 
 are git-ignored. A crash a target finds is a bug in the code under test: fix it there with a unit
 test, and add the input to the target's seeds. `fuzz/` is its own cargo workspace, so every Rust gate
 names it separately (`fmt:check:fuzz`, `lint:fuzz`, `test:fuzz`, `deny:fuzz`, `audit:fuzz`).
+`lint:fuzz-lock` keeps its lockfile in step: a crate both lockfiles hold must be at a version
+`Cargo.lock` holds, so the fuzzers run against the crates the CLI ships with.
 
 `e2e:install` downloads browser binaries and nothing else. `e2e:install:deps` installs the system
 libraries Chromium links against; it needs root, and CI deliberately does not run it, because the
@@ -193,7 +196,10 @@ Breaking these fails the build, not review.
 11. **Never break reading the previous release's on-disk layout.** `credentials.json` stays wire
     version 1 and readable by the previous release, and updating writes nothing. A `config.toml`
     change whose loss on rewrite would weaken a check bumps its `version`. Every layout change adds
-    a test against the old layout.
+    a test against the old layout. After each CLI release, record what its binary writes with
+    `mise run fixtures:disk <prk> <tag>` and commit the result: `crates/prk/tests/on_disk.rs`
+    loads every recorded release with the current build. A new URL form is one line in
+    `crates/prk/tests/fixtures/on-disk/urls.txt`, recorded the same way.
 12. **A profile name is a local label.** It never identifies a server, never becomes a path, and
     is never the only thing in a committed file that selects a server. The instance pin
     identifies the server.

@@ -1,0 +1,11 @@
+# Licence exceptions for the fuzz tree alone. cargo-deny merges this file into
+# the root deny.toml's [licenses] exceptions when it checks fuzz/Cargo.toml
+# (`mise run deny:fuzz`); the workspace check (`mise run deny:rust`) never
+# reads it. The rest of the policy lives in deny.toml.
+exceptions = [
+  # libfuzzer-sys vendors and builds libFuzzer, which LLVM published under the
+  # University of Illinois/NCSA licence, a permissive BSD-style licence. It is a
+  # dependency of the fuzz crate alone (fuzz/, never published, never linked
+  # into prk).
+  { crate = "libfuzzer-sys", allow = ["NCSA"] },
+]

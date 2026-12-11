@@ -14,6 +14,7 @@
 # structurally unable to reach a release binary; pnpm-workspace.yaml carries the
 # npm-side policy, which pnpm 11 reads from nowhere else.
 /deny.toml              @yashau
+/fuzz/deny.exceptions.toml  @yashau
 /pnpm-workspace.yaml    @yashau
 /Cargo.lock             @yashau
 /pnpm-lock.yaml         @yashau

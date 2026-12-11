@@ -1,0 +1,16 @@
+[
+  {
+    "api_url": "https://prick\t.example.com:8443",
+    "credential_unreadable": false,
+    "default": true,
+    "env": null,
+    "expires_at": null,
+    "instance": null,
+    "issuer": null,
+    "name": "p",
+    "project": null,
+    "server": "prick\t.example.com",
+    "service_token_client_id": null,
+    "signed_in": false
+  }
+]

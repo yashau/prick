@@ -485,6 +485,14 @@ jobs:
       # ---------------------------------------------------------------------
       - run: mise run openapi:check
 
+      # ---------------------------------------------------------------------
+      # The API against the latest app-v release: a breaking change to the
+      # spec or to the error codes fails here, because the `prk` on a user's
+      # machine is older than the server it talks to. The checkout is shallow
+      # and tagless; the script fetches the app-v tags it compares against.
+      # ---------------------------------------------------------------------
+      - run: mise run openapi:compat
+
       - run: mise run build:js
 
   # ---------------------------------------------------------------------------
@@ -700,6 +708,9 @@ jobs:
 
       - name: Source file size
         run: mise run lint:loc
+
+      - name: Fuzz lockfile in step with Cargo.lock
+        run: mise run lint:fuzz-lock
 
       # ---------------------------------------------------------------------
       # The deployment guard, run on EVERY push rather than only at deploy time.

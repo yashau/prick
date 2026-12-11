@@ -13,11 +13,17 @@
 //!    host.
 //! 4. `validate_url` accepts only what `validate_url_shape` accepts, and
 //!    returns the same form.
+//! 5. A URL stored today always loads: `validate_stored_url` accepts every
+//!    URL `validate_url` accepts, and `validate_stored_url_shape` every URL
+//!    `validate_url_shape` accepts and every URL `validate_stored_url` accepts.
 
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use prick_core::profile::{host_of, normalize_url, same_server, validate_url, validate_url_shape};
+use prick_core::profile::{
+    host_of, normalize_url, same_server, validate_stored_url, validate_stored_url_shape,
+    validate_url, validate_url_shape,
+};
 
 fn check_stored<E>(input: &str, stored: &str, validate: fn(&str) -> Result<String, E>) {
     assert!(normalize_url(stored) == stored, "a URL is stored un-normalised");
@@ -37,6 +43,16 @@ fuzz_target!(|data: &[u8]| {
     let shape = validate_url_shape(input);
     if let Ok(stored) = &shape {
         check_stored(input, stored, validate_url_shape);
+        assert!(
+            validate_stored_url_shape(input).is_ok(),
+            "a URL the shape check accepts does not load"
+        );
+    }
+    if validate_stored_url(input).is_ok() {
+        assert!(
+            validate_stored_url_shape(input).is_ok(),
+            "a stored URL loads with its own credential but not as a pre-profiles session"
+        );
     }
     if let Ok(stored) = validate_url(input) {
         assert!(
@@ -44,5 +60,6 @@ fuzz_target!(|data: &[u8]| {
             "validate_url accepts what the shape check refuses"
         );
         check_stored(input, &stored, validate_url);
+        assert!(validate_stored_url(input).is_ok(), "a URL validate_url accepts does not load");
     }
 });

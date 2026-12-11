@@ -94,7 +94,11 @@ pub fn short_instance(id: &str) -> &str {
 pub fn normalize_url(url: &str) -> String {
     // Whitespace and slashes go together, so `x/ /` loses both in one pass
     // and normalising a normalised URL changes nothing.
-    let trimmed = url.trim().trim_end_matches(|ch: char| ch == '/' || ch.is_whitespace());
+    normalize_trimmed(url.trim().trim_end_matches(|ch: char| ch == '/' || ch.is_whitespace()))
+}
+
+/// [`normalize_url`] after the trimming.
+fn normalize_trimmed(trimmed: &str) -> String {
     let Some((scheme, rest)) = trimmed.split_once("://") else {
         return trimmed.to_owned();
     };
@@ -174,6 +178,58 @@ pub fn validate_url(url: &str) -> Result<String, UrlError> {
 /// [`UrlError::Malformed`] or [`UrlError::Userinfo`].
 pub fn validate_url_shape(url: &str) -> Result<String, UrlError> {
     parse_server_url(url).map(|(normalized, _, _)| normalized)
+}
+
+/// The check a profile's URL passes when `config.toml` is read back:
+/// [`validate_url`], or the check prk 2026.1119.0 stored it under.
+///
+/// That release took any authority with a host before its first `:`, so a
+/// typed `https://prick.example.com:/` was stored with an empty port, and a
+/// tab inside the host was kept. Refusing such a URL on load would refuse the
+/// whole file, every other profile with it. It loads as stored, so it reaches
+/// the server it reached before, and the https rule and the `user@` ban apply
+/// to it as they did then. A URL typed now is held to [`validate_url`].
+///
+/// # Errors
+///
+/// [`UrlError`] from [`validate_url`] when neither check accepts the URL.
+pub fn validate_stored_url(url: &str) -> Result<(), UrlError> {
+    let Err(err) = validate_url(url) else { return Ok(()) };
+    match parse_stored_2026_1119(url) {
+        Some((false, host)) if !is_loopback(&host) => {
+            Err(UrlError::Insecure { url: url.to_owned() })
+        }
+        Some(_) => Ok(()),
+        None => Err(err),
+    }
+}
+
+/// [`validate_stored_url`] without the https rule, for the profile built from
+/// a pre-profiles `credentials.json`, as [`validate_url_shape`] is to
+/// [`validate_url`].
+///
+/// # Errors
+///
+/// [`UrlError`] from [`validate_url_shape`] when neither check accepts the URL.
+pub fn validate_stored_url_shape(url: &str) -> Result<(), UrlError> {
+    let Err(err) = validate_url_shape(url) else { return Ok(()) };
+    parse_stored_2026_1119(url).map(|_| ()).ok_or(err)
+}
+
+/// The server-URL check of prk 2026.1119.0, which every profile release
+/// before it shared: whether the URL is https, and its host, or `None` where
+/// that release refused it.
+fn parse_stored_2026_1119(url: &str) -> Option<(bool, String)> {
+    let normalized = normalize_trimmed(url.trim().trim_end_matches('/'));
+    let lower = normalized.to_ascii_lowercase();
+    let (secure, rest) = if let Some(rest) = lower.strip_prefix("https://") {
+        (true, rest)
+    } else {
+        (false, lower.strip_prefix("http://")?)
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host = host_of_authority(authority);
+    (!authority.contains('@') && !host.is_empty()).then(|| (secure, host.to_owned()))
 }
 
 /// Splits a server URL into its normalised form, whether it is https, and its
@@ -446,11 +502,11 @@ impl Config {
             // the URL an older prk signed in to, whatever it is: refusing it
             // here would lock an updated install out of its own session. Every
             // URL entered through `prk login` or `prk profile add` is checked
-            // in full there.
+            // in full there. A URL an earlier release stored loads as it was.
             let checked = if profile.credential == LEGACY_CREDENTIAL {
-                validate_url_shape(&profile.api_url)
+                validate_stored_url_shape(&profile.api_url)
             } else {
-                validate_url(&profile.api_url)
+                validate_stored_url(&profile.api_url)
             };
             checked.map_err(|err| field("api_url", err.to_string()))?;
             if !is_credential_ref(&profile.credential) {

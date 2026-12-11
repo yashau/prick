@@ -37,26 +37,18 @@ unmaintained = "workspace"
 ignore = []
 
 [licenses]
-allow = [
-  "MIT",
-  "Apache-2.0",
-  "Apache-2.0 WITH LLVM-exception",
-  "BSD-2-Clause",
-  "BSD-3-Clause",
-  "ISC",
-  "Unicode-3.0",
-  "Zlib",
-  "MPL-2.0",
-]
+# This file is the one policy for both dependency trees: `deny:rust` reads it
+# for the workspace and `deny:fuzz` for fuzz/. Every allowance below is met by
+# at least one of them, and both checks warn on one no crate uses.
+#
+# A licence only the fuzz tree needs is a per-crate exception in
+# fuzz/deny.exceptions.toml instead. cargo-deny merges a deny.exceptions.toml
+# found beside the manifest it checks into this file's exceptions, so the fuzz
+# check sees it and the workspace check never does: the workspace has no
+# exception to leave unmatched, and the bans, sources and advisories stay
+# written once, here.
+allow = ["MIT", "Apache-2.0", "BSD-3-Clause", "ISC", "Unicode-3.0", "Zlib"]
 confidence-threshold = 0.93
-exceptions = [
-  # libfuzzer-sys vendors and builds libFuzzer, which LLVM published under the
-  # University of Illinois/NCSA licence, a permissive BSD-style licence. It is a
-  # dependency of the fuzz crate alone (fuzz/, never published, never linked
-  # into prk), and only `mise run deny:fuzz` reads that tree, so the root
-  # workspace check never meets this entry.
-  { crate = "libfuzzer-sys", allow = ["NCSA"] },
-]
 
 [licenses.private]
 ignore = true

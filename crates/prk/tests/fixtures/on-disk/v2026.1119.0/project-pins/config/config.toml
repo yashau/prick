@@ -1,0 +1,17 @@
+# prick CLI profiles. Managed by `prk profile` and `prk login`; safe to read,
+# and edits are validated on the next run.
+
+version = 1
+default_profile = "default"
+
+[profiles.default]
+api_url = "http://127.0.0.1:47919"
+credential = "credentials.json"
+instance = "5eed0000000000000000000000000001"
+issuer = "http://127.0.0.1:47919"
+
+[profiles.staging]
+api_url = "http://127.0.0.1:47920"
+credential = "2ffdc5df517e75a5"
+instance = "5eed0000000000000000000000000002"
+issuer = "http://127.0.0.1:47920"

@@ -1,0 +1,38 @@
+# Server URLs as typed into `prk profile add`, one per line.
+#
+# scripts/disk-fixtures.mjs adds each with a released prk and records what it
+# stored, under <release>/url-<hash of the line>/; tests/on_disk.rs loads every
+# one with the current build. A new form is a new line here and a re-run of
+# `mise run fixtures:disk` for each release whose binary you have.
+#
+# `\t`, `\n` and `\\` stand for a tab, a newline and a backslash.
+
+# Ordinary forms.
+https://prick.example.com
+https://prick.example.com/
+https://PRICK.Example.COM:443/
+https://prick.example.com:8443
+https://prick.example.com/base/
+https://prick.example.com?x=1
+https://prick.example.com#frag
+http://127.0.0.1:8787/
+http://localhost:8787
+http://[::1]:8787
+
+# Forms the stricter check added after 2026.1119.0 refuses when typed (#74), and
+# which that release stored anyway (#81).
+https://prick.example.com:
+https://prick.example.com:/
+http://localhost:
+http://[::1]:
+https://prick.example.com:443:443
+https://prick.example.com:x
+https://prick.example.com:8443x
+https://pri\tck.example.com
+https://prick\t.example.com:8443
+https://prick.example.com\t/
+https://prick example.com
+https://[::1
+https://[::1]x
+https://prick.example.com/ /
+https://prick.example.com/base \n/
