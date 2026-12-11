@@ -1,0 +1,15 @@
+{
+  "api_url": "http://127.0.0.1:47920",
+  "credential_unreadable": false,
+  "default": false,
+  "env": null,
+  "expires_at": 1797099296,
+  "instance": "5eed0000000000000000000000000002",
+  "issuer": "http://127.0.0.1:47920",
+  "name": "staging",
+  "project": null,
+  "server": "127.0.0.1",
+  "service_token_client_id": null,
+  "signed_in": true,
+  "source": "local_file"
+}

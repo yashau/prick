@@ -140,6 +140,15 @@ package names before prompting.
 The tag it pushes is the trigger. Nothing else starts a release: `cli-release.yml`
 has no branch trigger, and its `workflow_dispatch` can only ever dry-run.
 
+Once the release is published, record what its binary writes to disk and commit
+the fixtures, so every later build is tested against them:
+
+```bash
+mise run fixtures:disk ./prk v<version>
+```
+
+See [Testing](/contributing/testing#what-each-release-wrote).
+
 :::danger[It is not undoable]
 npm versions are immutable. Recovery is limited to moving the `latest` dist-tag
 back by hand and deprecating. The fix for a bad release is to roll **forward**:
