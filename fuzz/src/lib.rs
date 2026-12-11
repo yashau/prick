@@ -7,8 +7,14 @@
 //! deliberately stricter than the consumer -- anything it cannot account for is
 //! a failure, because a character the reference does not expect is a character
 //! the real consumer might interpret.
-
-use std::fmt::Write as _;
+//!
+//! # Failure messages carry no input
+//!
+//! A reader's error, and every assertion in a target, names the property that
+//! broke and nothing taken from the input: the input is a secret set, a
+//! server's response or a file someone wrote, and a message is printed into
+//! a CI log. libFuzzer saves the input itself under `fuzz/artifacts/`, which
+//! is where it belongs. Format names, `U+` codes and counts are not input.
 
 /// Reads a document of `export NAME=WORD` lines the way a POSIX shell does.
 ///
@@ -24,7 +30,7 @@ use std::fmt::Write as _;
 ///
 /// A description of the first thing a shell would not read as a plain
 /// assignment of a literal.
-pub fn read_shell_exports(document: &str) -> Result<Vec<(String, String)>, String> {
+pub fn read_shell_exports(document: &str) -> Result<Vec<(String, String)>, &'static str> {
     let mut out = Vec::new();
     let mut chars = document.chars().peekable();
 
@@ -32,7 +38,7 @@ pub fn read_shell_exports(document: &str) -> Result<Vec<(String, String)>, Strin
         for expected in "export ".chars() {
             match chars.next() {
                 Some(ch) if ch == expected => {}
-                other => return Err(format!("expected `export `, found {other:?}")),
+                _ => return Err("a line does not start with `export `"),
             }
         }
 
@@ -41,13 +47,15 @@ pub fn read_shell_exports(document: &str) -> Result<Vec<(String, String)>, Strin
             match chars.next() {
                 Some('=') => break,
                 Some(ch) if ch.is_ascii_alphanumeric() || ch == '_' => name.push(ch),
-                other => {
-                    return Err(format!("`{name}` is followed by {other:?}, not a name or `=`"));
+                _ => {
+                    return Err(
+                        "a name holds a character that is neither a name character nor `=`",
+                    );
                 }
             }
         }
         if name.is_empty() || name.starts_with(|ch: char| ch.is_ascii_digit()) {
-            return Err(format!("`{name}` is not a shell variable name"));
+            return Err("a name is not a shell variable name");
         }
 
         let mut value = String::new();
@@ -58,17 +66,15 @@ pub fn read_shell_exports(document: &str) -> Result<Vec<(String, String)>, Strin
                     match chars.next() {
                         Some('\'') => break,
                         Some(ch) => value.push(ch),
-                        None => return Err(format!("`{name}`: unterminated single quote")),
+                        None => return Err("a single quote is never closed"),
                     }
                 },
                 Some('\\') => match chars.next() {
                     Some('\n') => {}
                     Some(ch) => value.push(ch),
-                    None => return Err(format!("`{name}`: a backslash ends the document")),
+                    None => return Err("a backslash ends the document"),
                 },
-                Some(ch) => {
-                    return Err(format!("`{name}`: {ch:?} reaches the shell unquoted"));
-                }
+                Some(_) => return Err("a character of a value reaches the shell unquoted"),
             }
         }
         out.push((name, value));
@@ -107,7 +113,7 @@ pub fn yaml_raw_ok(ch: char) -> bool {
 ///
 /// A description of the first character or escape a YAML reader would refuse
 /// or read differently.
-pub fn read_yaml_double_quoted(input: &str) -> Result<(String, &str), String> {
+pub fn read_yaml_double_quoted(input: &str) -> Result<(String, &str), &'static str> {
     let body = input.strip_prefix('"').ok_or("a scalar must open with `\"`")?;
     let mut value = String::new();
     let mut chars = body.char_indices();
@@ -145,22 +151,22 @@ pub fn read_yaml_double_quoted(input: &str) -> Result<(String, &str), String> {
                     'x' => 2,
                     'u' => 4,
                     'U' => 8,
-                    other => return Err(format!("`\\{other}` is not a YAML escape")),
+                    _ => return Err("a backslash starts something that is not a YAML escape"),
                 };
                 let mut code = 0u32;
                 for _ in 0..width {
                     let (_, digit) = chars.next().ok_or("a hex escape ends the scalar")?;
-                    let nibble = digit.to_digit(16).ok_or(format!("{digit:?} is not hex"))?;
+                    let nibble = digit.to_digit(16).ok_or("a hex escape holds a non-hex digit")?;
                     code = code * 16 + nibble;
                 }
-                value.push(char::from_u32(code).ok_or(format!("U+{code:X} is not a character"))?);
+                value.push(char::from_u32(code).ok_or("a hex escape names no character")?);
             }
             raw if yaml_raw_ok(raw) => value.push(raw),
-            raw => return Err(format!("U+{:04X} appears raw", u32::from(raw))),
+            _ => return Err("a character a YAML reader refuses or folds appears raw"),
         }
     }
 
-    Err("unterminated double-quoted scalar".to_owned())
+    Err("a double-quoted scalar is never closed")
 }
 
 /// Reads a document of `"KEY": "VALUE"` lines, one mapping entry per line.
@@ -168,7 +174,7 @@ pub fn read_yaml_double_quoted(input: &str) -> Result<(String, &str), String> {
 /// # Errors
 ///
 /// A description of the first line that is not exactly one such entry.
-pub fn read_yaml_mapping(document: &str) -> Result<Vec<(String, String)>, String> {
+pub fn read_yaml_mapping(document: &str) -> Result<Vec<(String, String)>, &'static str> {
     if document.is_empty() {
         return Ok(Vec::new());
     }
@@ -176,14 +182,9 @@ pub fn read_yaml_mapping(document: &str) -> Result<Vec<(String, String)>, String
     body.split('\n')
         .map(|line| {
             let (key, rest) = read_yaml_double_quoted(line)?;
-            let rest =
-                rest.strip_prefix(": ").ok_or(format!("no `: ` after the key in {line:?}"))?;
+            let rest = rest.strip_prefix(": ").ok_or("a key is not followed by `: `")?;
             let (value, rest) = read_yaml_double_quoted(rest)?;
-            if rest.is_empty() {
-                Ok((key, value))
-            } else {
-                Err(format!("{rest:?} after the value"))
-            }
+            if rest.is_empty() { Ok((key, value)) } else { Err("text follows a value") }
         })
         .collect()
 }
@@ -223,20 +224,6 @@ pub fn reference_redact(haystack: &str, secrets: &[&str], placeholder: &str) -> 
     out
 }
 
-/// A printable rendering of a value for an assertion message: control
-/// characters escaped, so a message about a newline does not contain one.
-pub fn show(value: &str) -> String {
-    let mut out = String::new();
-    for ch in value.chars() {
-        if ch.is_control() {
-            let _ = write!(out, "\\u{{{:x}}}", u32::from(ch));
-        } else {
-            out.push(ch);
-        }
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -250,7 +237,7 @@ mod tests {
     #[test]
     fn the_shell_reader_refuses_anything_the_shell_would_interpret() {
         for document in ["export A=$x\n", "export A='a' b\n", "export A=`id`\n", "export A=~\n"] {
-            assert!(read_shell_exports(document).is_err(), "{document:?} was accepted");
+            assert!(read_shell_exports(document).is_err(), "a document was accepted");
         }
         assert!(read_shell_exports("export A;id='x'\n").is_err());
         assert!(read_shell_exports("export A='x\n").is_err());

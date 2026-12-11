@@ -29,25 +29,23 @@ fuzz_target!(|data: &[u8]| {
 
     if let Ok(config) = parse_config(text, path) {
         let written = serialize_config(&config);
-        let reread = parse_config(&written, path).unwrap_or_else(|err| {
-            panic!("a loaded config.toml does not load once rewritten: {err}")
-        });
-        assert_eq!(reread, config, "config.toml changes when rewritten");
+        let reread = parse_config(&written, path).ok();
+        assert!(reread.is_some(), "a loaded config.toml does not load once rewritten");
+        assert!(reread.as_ref() == Some(&config), "config.toml changes when rewritten");
     }
 
     let file = parse_project_file(text, path).ok();
     let local = parse_local_file(text, path).ok();
 
     if let Some(file) = &file {
-        let reread = parse_project_file(&serialize_toml(file), path)
-            .unwrap_or_else(|err| panic!("a .prick.toml does not parse once rewritten: {err}"));
-        assert_eq!(&reread, file, ".prick.toml changes when rewritten");
+        let reread = parse_project_file(&serialize_toml(file), path).ok();
+        assert!(reread.is_some(), "a .prick.toml does not parse once rewritten");
+        assert!(reread.as_ref() == Some(file), ".prick.toml changes when rewritten");
     }
     if let Some(local) = &local {
-        let reread = parse_local_file(&serialize_toml(local), path).unwrap_or_else(|err| {
-            panic!("a .prick.local.toml does not parse once rewritten: {err}")
-        });
-        assert_eq!(&reread, local, ".prick.local.toml changes when rewritten");
+        let reread = parse_local_file(&serialize_toml(local), path).ok();
+        assert!(reread.is_some(), "a .prick.local.toml does not parse once rewritten");
+        assert!(reread.as_ref() == Some(local), ".prick.local.toml changes when rewritten");
     }
 
     if let Some(file) = file {
@@ -59,7 +57,7 @@ fuzz_target!(|data: &[u8]| {
         };
         if context.validate().is_ok() {
             for allow in &context.file.allow {
-                assert!(context.allows(&allow.instance));
+                assert!(context.allows(&allow.instance), "a listed instance is not allowed");
             }
             let _ = (context.project(), context.env());
         }

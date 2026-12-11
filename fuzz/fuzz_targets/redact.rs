@@ -17,7 +17,7 @@
 use arbitrary::Arbitrary;
 use libfuzzer_sys::fuzz_target;
 use prick_core::redact::{PLACEHOLDER, contains_any, redact};
-use prick_fuzz::{reference_redact, show};
+use prick_fuzz::reference_redact;
 
 #[derive(Debug, Arbitrary)]
 struct Input {
@@ -39,14 +39,8 @@ fuzz_target!(|input: Input| {
     let secrets: Vec<&str> = input.secrets.iter().map(String::as_str).collect();
     let actual = redact(&input.haystack, &secrets);
     let expected = reference_redact(&input.haystack, &secrets, PLACEHOLDER);
-    assert_eq!(
-        collapse(&actual),
-        collapse(&expected),
-        "redacting `{}` with {:?}",
-        show(&input.haystack),
-        secrets.iter().map(|secret| show(secret)).collect::<Vec<_>>()
-    );
+    assert!(collapse(&actual) == collapse(&expected), "redact differs from the reference");
 
     let occurs = secrets.iter().any(|secret| !secret.is_empty() && input.haystack.contains(secret));
-    assert_eq!(contains_any(&input.haystack, &secrets), occurs);
+    assert!(contains_any(&input.haystack, &secrets) == occurs, "contains_any is wrong");
 });

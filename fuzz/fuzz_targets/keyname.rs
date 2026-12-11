@@ -14,7 +14,6 @@
 use libfuzzer_sys::fuzz_target;
 use prick_core::keyname::{self, MAX_KEY_LEN};
 use prick_core::{dotenv, format};
-use prick_fuzz::show;
 
 fn grammar_accepts(name: &str) -> bool {
     let bytes = name.as_bytes();
@@ -49,17 +48,15 @@ fuzz_target!(|data: &[u8]| {
     let Ok(name) = std::str::from_utf8(data) else { return };
 
     let accepted = keyname::validate(name).is_ok();
-    assert_eq!(accepted, grammar_accepts(name), "validate disagrees on `{}`", show(name));
-    assert_eq!(
-        keyname::is_loader_controlled(name),
-        loader_controlled(name),
-        "classify_env disagrees on `{}`",
-        show(name)
+    assert!(accepted == grammar_accepts(name), "validate disagrees with the grammar");
+    assert!(
+        keyname::is_loader_controlled(name) == loader_controlled(name),
+        "classify_env disagrees with the loader list"
     );
 
     if accepted {
         let line = format::env_line(name, "v").expect("a valid key with a plain value renders");
         let read = dotenv::parse(&line).expect("a rendered line parses");
-        assert_eq!(read, [(name.to_owned(), "v".to_owned())]);
+        assert!(read == [(name.to_owned(), "v".to_owned())], "a valid key does not read back");
     }
 });

@@ -19,16 +19,15 @@ use prick_core::calver::CalVer;
 fn check(version: CalVer) {
     let storage = version.to_string();
     let human = version.to_human();
-    assert_eq!(CalVer::parse(&storage), Ok(version), "`{storage}` does not read back");
-    assert_eq!(CalVer::parse_human(&human), Ok(version), "`{human}` does not read back");
+    assert!(CalVer::parse(&storage) == Ok(version), "the storage form does not read back");
+    assert!(CalVer::parse_human(&human) == Ok(version), "the human form does not read back");
 
     let json = serde_json::to_string(&version).expect("a CalVer serialises");
-    let back: CalVer = serde_json::from_str(&json)
-        .unwrap_or_else(|err| panic!("{json} does not deserialise: {err}"));
-    assert_eq!(back, version);
+    let back: Option<CalVer> = serde_json::from_str(&json).ok();
+    assert!(back == Some(version), "the serde form does not read back");
 
     if let Some(next) = version.next_on_same_day() {
-        assert!(next > version && next.same_day(&version), "{next} does not follow {version}");
+        assert!(next > version && next.same_day(&version), "N + 1 does not follow N");
     }
 }
 
@@ -36,11 +35,11 @@ fuzz_target!(|data: &[u8]| {
     let Ok(input) = std::str::from_utf8(data) else { return };
 
     if let Ok(version) = CalVer::parse(input) {
-        assert_eq!(version.to_string(), input, "`{input}` is not the canonical storage form");
+        assert!(version.to_string() == input, "an accepted storage form is not canonical");
         check(version);
     }
     if let Ok(version) = CalVer::parse_human(input) {
-        assert_eq!(version.to_human(), input, "`{input}` is not the canonical human form");
+        assert!(version.to_human() == input, "an accepted human form is not canonical");
         check(version);
     }
 
@@ -49,8 +48,8 @@ fuzz_target!(|data: &[u8]| {
     if let (Ok(a), Ok(b)) = (CalVer::parse(left), CalVer::parse(right)) {
         let expected =
             (a.year(), a.month(), a.day(), a.n()).cmp(&(b.year(), b.month(), b.day(), b.n()));
-        assert_eq!(a.cmp(&b), expected, "{a} and {b} compare out of release order");
-        assert_eq!(b.cmp(&a), expected.reverse());
-        assert_eq!(a == b, expected == Ordering::Equal);
+        assert!(a.cmp(&b) == expected, "two versions compare out of release order");
+        assert!(b.cmp(&a) == expected.reverse(), "Ord is not antisymmetric");
+        assert!((a == b) == (expected == Ordering::Equal), "Eq disagrees with Ord");
     }
 });

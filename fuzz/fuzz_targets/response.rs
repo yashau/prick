@@ -21,7 +21,6 @@ use arbitrary::Arbitrary;
 use libfuzzer_sys::fuzz_target;
 use prick_api::ResponseFacts;
 use prick_api::response::{BODY_CAP, NON_JSON_BODY_CAP, TITLE_CAP, body_cap, classify, html_title};
-use prick_fuzz::show;
 
 #[derive(Debug, Arbitrary)]
 struct Input {
@@ -41,16 +40,10 @@ fuzz_target!(|input: Input| {
     if let Some(title) = &title {
         assert!(!title.is_empty(), "an empty title is reported");
         assert!(title.chars().count() <= TITLE_CAP, "the title is over {TITLE_CAP} characters");
+        assert!(!title.chars().any(char::is_control), "a title holds a control character");
         assert!(
-            !title.chars().any(char::is_control),
-            "`{}` holds a control character",
-            show(title)
-        );
-        assert_eq!(
-            title.split_whitespace().collect::<Vec<_>>().join(" "),
-            *title,
-            "`{}` holds untidy whitespace",
-            show(title)
+            title.split_whitespace().collect::<Vec<_>>().join(" ") == *title,
+            "a title holds untidy whitespace"
         );
     }
 
@@ -68,10 +61,10 @@ fuzz_target!(|input: Input| {
     if let Some(code) = facts.cloudflare_error_code() {
         assert!((1000..1200).contains(&code), "{code} is not a Cloudflare error number");
         let title = facts.title.as_deref().expect("a code comes from a title");
-        assert!(title.contains(&code.to_string()), "{code} is not in `{}`", show(title));
+        assert!(title.contains(&code.to_string()), "error {code} is not in the title");
     }
 
     let cap = body_cap(&facts);
-    assert!(cap == BODY_CAP || cap == NON_JSON_BODY_CAP);
+    assert!(cap == BODY_CAP || cap == NON_JSON_BODY_CAP, "body_cap returned another cap");
     let _ = classify(&facts);
 });

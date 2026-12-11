@@ -13,17 +13,16 @@
 use libfuzzer_sys::fuzz_target;
 use prick_core::format::{FormatError, env_line};
 use prick_core::{dotenv, keyname};
-use prick_fuzz::show;
 
 fuzz_target!(|data: &[u8]| {
     let Ok(input) = std::str::from_utf8(data) else { return };
     let Ok(pairs) = dotenv::parse(input) else { return };
 
     for (index, (key, _)) in pairs.iter().enumerate() {
-        assert!(keyname::validate(key).is_ok(), "parse returned the invalid key `{}`", show(key));
+        assert!(keyname::validate(key).is_ok(), "parse returned an invalid key");
         assert!(
             pairs[..index].iter().all(|(earlier, _)| earlier != key),
-            "parse returned `{key}` twice"
+            "parse returned a key twice"
         );
     }
 
@@ -34,15 +33,18 @@ fuzz_target!(|data: &[u8]| {
                 written.push_str(&line);
                 written.push('\n');
             }
-            Err(FormatError::UnrepresentableControl { code, .. }) => {
-                assert!(code < 0x20, "refused U+{code:04X}, which is not a C0 control");
+            Err(err) => {
+                let is_control =
+                    matches!(err, FormatError::UnrepresentableControl { code, .. } if code < 0x20);
+                assert!(
+                    is_control,
+                    "env_line refused a parsed pair for a reason other than a C0 control"
+                );
                 return;
             }
-            Err(other) => panic!("env_line failed on a parsed pair: {other}"),
         }
     }
 
-    let reread = dotenv::parse(&written)
-        .unwrap_or_else(|err| panic!("prick cannot read its own output back: {err}"));
-    assert_eq!(reread, pairs, "the written document reads back differently");
+    let reread = dotenv::parse(&written).expect("prick cannot read its own .env output back");
+    assert!(reread == pairs, "the written document reads back differently");
 });

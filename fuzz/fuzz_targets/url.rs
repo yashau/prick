@@ -16,19 +16,16 @@
 
 #![no_main]
 
-use std::fmt::Debug;
-
 use libfuzzer_sys::fuzz_target;
 use prick_core::profile::{host_of, normalize_url, same_server, validate_url, validate_url_shape};
-use prick_fuzz::show;
 
-fn check_stored<E: Debug>(input: &str, stored: &str, validate: fn(&str) -> Result<String, E>) {
-    assert_eq!(normalize_url(stored), stored, "`{}` is stored un-normalised", show(stored));
-    let again = validate(stored)
-        .unwrap_or_else(|err| panic!("stored `{}` fails its own check: {err:?}", show(stored)));
-    assert_eq!(again, stored, "validating `{}` again changes it", show(stored));
-    assert!(same_server(input, stored), "`{}` and its stored form differ", show(input));
-    assert_eq!(host_of(input), host_of(stored), "`{}` changed host when stored", show(input));
+fn check_stored<E>(input: &str, stored: &str, validate: fn(&str) -> Result<String, E>) {
+    assert!(normalize_url(stored) == stored, "a URL is stored un-normalised");
+    let again = validate(stored).ok();
+    assert!(again.is_some(), "a stored URL fails its own check");
+    assert!(again.as_deref() == Some(stored), "validating a stored URL again changes it");
+    assert!(same_server(input, stored), "a URL and its stored form name different servers");
+    assert!(host_of(input) == host_of(stored), "a URL changed host when stored");
 }
 
 fuzz_target!(|data: &[u8]| {
@@ -42,9 +39,8 @@ fuzz_target!(|data: &[u8]| {
         check_stored(input, stored, validate_url_shape);
     }
     if let Ok(stored) = validate_url(input) {
-        assert_eq!(
-            shape.as_ref().ok(),
-            Some(&stored),
+        assert!(
+            shape.as_ref().ok() == Some(&stored),
             "validate_url accepts what the shape check refuses"
         );
         check_stored(input, &stored, validate_url);

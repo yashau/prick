@@ -24,7 +24,7 @@ use libfuzzer_sys::fuzz_target;
 use prick_core::dotenv;
 use prick_core::format::{FormatError, OutputFormat, render};
 use prick_core::keyname::{self, MAX_KEY_LEN};
-use prick_fuzz::{read_shell_exports, read_yaml_mapping, show};
+use prick_fuzz::{read_shell_exports, read_yaml_mapping};
 
 /// A key as the fuzzer supplies it. Most arbitrary strings are not key names,
 /// so half the keys are bent into one; that keeps the round-trip properties
@@ -60,21 +60,21 @@ fuzz_target!(|entries: Vec<(Key, String)>| {
         let rendered = match render(format, &secrets) {
             Ok(rendered) => rendered,
             Err(FormatError::UnrepresentableControl { key, code, .. }) => {
-                assert_eq!(format, OutputFormat::Env, "{format} refused a control character");
+                assert!(format == OutputFormat::Env, "{format} refused a control character");
                 let value = &secrets[&key];
                 let control = char::from_u32(code).expect("a reported code is a character");
                 assert!(
                     code < 0x20 && !matches!(control, '\n' | '\r' | '\t'),
                     "env refused U+{code:04X}, which it can escape"
                 );
-                assert!(value.contains(control), "env refused a character `{key}` does not hold");
+                assert!(
+                    value.contains(control),
+                    "env refused U+{code:04X}, which the value does not hold"
+                );
                 continue;
             }
-            Err(other) => {
-                assert!(
-                    invalid_key.is_some(),
-                    "{format} refused a set whose every key is valid: {other}"
-                );
+            Err(_) => {
+                assert!(invalid_key.is_some(), "{format} refused a set whose every key is valid");
                 continue;
             }
         };
@@ -85,26 +85,24 @@ fuzz_target!(|entries: Vec<(Key, String)>| {
 
         match format {
             OutputFormat::Env | OutputFormat::Shell => {
-                if let Some(key) = invalid_key {
-                    panic!("{format} emitted the invalid key `{}`", show(key));
-                }
+                assert!(invalid_key.is_none(), "{format} emitted an invalid key");
                 let read = if format == OutputFormat::Env {
-                    dotenv::parse(&rendered).map_err(|err| err.to_string())
+                    dotenv::parse(&rendered).map_err(|_| "dotenv::parse refused it")
                 } else {
                     read_shell_exports(&rendered)
                 };
-                let read = read.unwrap_or_else(|err| panic!("{format} output unreadable: {err}"));
-                assert_eq!(read, expected, "{format} output reads back differently");
+                let read = read.unwrap_or_else(|why| panic!("{format} output unreadable: {why}"));
+                assert!(read == expected, "{format} output reads back differently");
             }
             OutputFormat::Yaml => {
                 let read = read_yaml_mapping(&rendered)
-                    .unwrap_or_else(|err| panic!("yaml output unreadable: {err}"));
-                assert_eq!(read, expected, "yaml output reads back differently");
+                    .unwrap_or_else(|why| panic!("yaml output unreadable: {why}"));
+                assert!(read == expected, "yaml output reads back differently");
             }
             OutputFormat::Json => {
-                let read: BTreeMap<String, String> = serde_json::from_str(&rendered)
-                    .unwrap_or_else(|err| panic!("json output unreadable: {err}"));
-                assert_eq!(read, secrets, "json output reads back differently");
+                let read: Option<BTreeMap<String, String>> = serde_json::from_str(&rendered).ok();
+                assert!(read.is_some(), "json output unreadable");
+                assert!(read.as_ref() == Some(&secrets), "json output reads back differently");
             }
         }
     }
