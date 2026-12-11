@@ -23,6 +23,7 @@
 //! dependency: [`CliError::hint`] already is one.
 
 use prick_core::classify::{EXIT_FAILURE, ErrorKind};
+use prick_core::format::FormatError;
 
 /// Anything that can end a `prk` run unsuccessfully.
 #[derive(Debug, thiserror::Error)]
@@ -47,7 +48,7 @@ pub enum CliError {
 
     /// A secret set could not be rendered in the requested format.
     #[error(transparent)]
-    Format(#[from] prick_core::format::FormatError),
+    Format(#[from] FormatError),
 
     /// A scope string could not be parsed.
     #[error(transparent)]
@@ -145,6 +146,7 @@ impl CliError {
             // shell's, and reproducing them exactly is what makes `prk run`
             // transparent to a script.
             Self::Launch(err) => u8::try_from(err.exit_code()).unwrap_or(EXIT_FAILURE),
+            Self::Format(FormatError::InvalidKey { .. }) => ErrorKind::NotPrick.exit_code(),
             Self::Format(_) => prick_core::classify::EXIT_UNREPRESENTABLE,
             Self::TruncatedOutput(_) => prick_core::classify::EXIT_TRUNCATED,
             Self::Scope(_) | Self::Guard(_) => ErrorKind::Validation.exit_code(),
@@ -159,6 +161,7 @@ impl CliError {
             Self::Auth(err) => err.code(),
             Self::Target(err) => err.code(),
             Self::Launch(_) => "LAUNCH_FAILED",
+            Self::Format(FormatError::InvalidKey { .. }) => ErrorKind::NotPrick.code(),
             Self::Format(_) => "UNREPRESENTABLE_OUTPUT",
             Self::TruncatedOutput(_) => "TRUNCATED_OUTPUT",
             Self::Scope(_) => "INVALID_SCOPE",
@@ -202,6 +205,13 @@ impl CliError {
             Self::Auth(err) => err.hint(),
             Self::Target(err) => err.hint(),
             Self::Launch(err) => err.hint(),
+            // The server applies the key-name grammar to every write, so an
+            // export breaking it came from something that is not keeping the
+            // API's contract. The value is fine; the source is in question.
+            Self::Format(FormatError::InvalidKey { .. }) => Some(
+                "A prick server refuses such a key on every write. Check that --api-url, or \
+                 the profile in use, points at the deployment you expect.",
+            ),
             Self::Format(_) => Some(
                 "The value contains a control character this format cannot encode. \
                  Use --format json or --format yaml, both of which can.",
@@ -270,13 +280,24 @@ mod tests {
 
     #[test]
     fn an_unrepresentable_value_gets_its_own_exit_code_and_a_way_out() {
-        let err = CliError::Format(prick_core::format::FormatError::UnrepresentableControl {
+        let err = CliError::Format(FormatError::UnrepresentableControl {
             key: "K".to_owned(),
             code: 7,
             format: "env",
         });
         assert_eq!(err.exit_code(), prick_core::classify::EXIT_UNREPRESENTABLE);
         assert!(err.hint().is_some_and(|h| h.contains("json")));
+    }
+
+    #[test]
+    fn a_key_outside_the_grammar_is_a_server_breaking_its_contract_not_a_bad_value() {
+        // The server refuses such a key on every write, so an export holding
+        // one did not come from a server keeping its contract -- and the
+        // control-character hint would send the reader to --format json.
+        let err = CliError::Format(FormatError::InvalidKey { key: "A;id".to_owned() });
+        assert_eq!(err.exit_code(), ErrorKind::NotPrick.exit_code());
+        assert_eq!(err.code(), "NOT_A_PRICK_SERVER");
+        assert!(err.hint().is_some_and(|hint| hint.contains("--api-url")));
     }
 
     #[test]
