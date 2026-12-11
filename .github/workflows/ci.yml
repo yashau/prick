@@ -202,6 +202,8 @@ jobs:
           # Only main writes the cache. Otherwise 40 concurrent PRs race to
           # overwrite each other and nobody gets a hit.
           save-if: ${{ github.ref == 'refs/heads/main' }}
+          # ~/.cargo/bin holds only rustup; see the rust-test step for why it is not cached.
+          cache-bin: false
       - run: mise run lint:rust
 
   rust-test:
@@ -278,6 +280,8 @@ jobs:
         with:
           shared-key: miri
           save-if: ${{ github.ref == 'refs/heads/main' }}
+          # ~/.cargo/bin holds only rustup; see the rust-test step for why it is not cached.
+          cache-bin: false
       - run: mise run miri
 
   # ---------------------------------------------------------------------------
