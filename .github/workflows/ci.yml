@@ -269,6 +269,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # One rustup per job, the one in ~/.cargo/bin, as on the Linux and Windows
+      # images. The macOS image's rustup is Homebrew's, outside ~/.cargo. With
+      # it on PATH, mise's first install (inside mise-action) runs it, but every
+      # later mise call sees the CARGO_HOME that mise-action exports, ignores
+      # it, and reinstalls both toolchains through its own rustup-init, which
+      # then logs "error: cannot install while Rust is installed".
+      - if: runner.os == 'macOS'
+        run: brew uninstall rustup
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
