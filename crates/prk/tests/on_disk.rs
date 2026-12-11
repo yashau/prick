@@ -101,26 +101,53 @@ fn stage(case: &Path) -> Staged {
     let project = case.join("project").is_dir().then(|| {
         let project = home.join("project");
         copy_tree(&case.join("project"), &project);
-        // `.prick.local.toml` is honoured only where git ignores it.
-        let init =
-            Command::new("git").args(["init", "--quiet"]).arg(&project).output().expect("git runs");
+        // `.prick.local.toml` is honoured only where git ignores it. The
+        // `.gitignore` saying so is written here rather than kept beside the
+        // fixture, where it would make git skip the file it names.
+        std::fs::write(project.join(".gitignore"), ".prick.local.toml\n").expect("a .gitignore");
+        // With a cleared environment: run from a git hook, this inherits
+        // GIT_DIR, and `git init <dir>` would then re-initialise the
+        // repository being committed to -- setting `core.bare = true` in its
+        // shared config -- instead of creating one here.
+        let init = isolated(Command::new("git").args(["init", "--quiet"]).arg(&project), &home)
+            .output()
+            .expect("git runs");
         assert!(init.status.success(), "git init: {}", String::from_utf8_lossy(&init.stderr));
+        assert!(project.join(".git").is_dir(), "git init made no repository in the staged project");
         project
     });
     Staged { _dir: dir, home, config, project }
 }
 
+/// A command with nothing of this process's environment but what a program
+/// needs to start, and a home of its own.
+///
+/// Not the rest: under a git hook (`test:rust` runs in pre-push) the
+/// environment carries GIT_DIR, and a `git init` -- ours, or the `git
+/// check-ignore` prk runs -- would act on the repository being pushed. A
+/// `git init <dir>` there re-initialises it and sets `core.bare = true` in
+/// its config. Windows also needs `SystemRoot` to start most programs.
+fn isolated<'a>(command: &'a mut Command, home: &Path) -> &'a mut Command {
+    command.env_clear().env("PATH", std::env::var_os("PATH").unwrap_or_default());
+    for name in ["SystemRoot", "SYSTEMROOT"] {
+        if let Some(value) = std::env::var_os(name) {
+            command.env(name, value);
+        }
+    }
+    command.env("HOME", home).env("USERPROFILE", home)
+}
+
 fn prk(staged: &Staged, cwd: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_prk"))
-        .args(["--no-input", "--color", "never"])
-        .args(args)
-        .current_dir(cwd)
-        .env_clear()
-        .env("PATH", std::env::var_os("PATH").unwrap_or_default())
-        .env("HOME", &staged.home)
-        .env("PRK_CONFIG_DIR", &staged.config)
-        .output()
-        .expect("the binary under test runs")
+    isolated(
+        Command::new(env!("CARGO_BIN_EXE_prk"))
+            .args(["--no-input", "--color", "never"])
+            .args(args)
+            .current_dir(cwd),
+        &staged.home,
+    )
+    .env("PRK_CONFIG_DIR", &staged.config)
+    .output()
+    .expect("the binary under test runs")
 }
 
 fn json_of(case: &str, args: &str, output: &Output) -> Value {
@@ -253,16 +280,24 @@ fn every_released_layout_reads_as_its_release_read_it() {
         assert_eq!(list, expected, "{case}: `profile list` differs from the release's");
         assert_eq!(snapshot(&staged.config), before, "{case}: reading it wrote to it");
 
-        // 2. The project selects the same deployment.
+        // 2. The project selects the same deployment, from the files that
+        // selected it then: a fixture that lost its local file would compare
+        // against a different question.
         if let Some(project) = &staged.project {
+            let expected_project = read_json(&dir.join("expect-project.json"));
+            if expected_project["source"] == "local_file" {
+                assert!(
+                    project.join(".prick.local.toml").is_file(),
+                    "{case}: the release chose by .prick.local.toml, which the fixture lacks"
+                );
+            }
             let shown = json_of(
                 case,
                 "profile show",
                 &prk(&staged, project, &["--json", "profile", "show"]),
             );
             assert_eq!(
-                shown,
-                read_json(&dir.join("expect-project.json")),
+                shown, expected_project,
                 "{case}: the project selects a different profile than the release did"
             );
         }

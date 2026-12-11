@@ -266,8 +266,14 @@ async function record(prk, release, name, steps, scratch) {
   const where = { home, config: join(home, 'config'), project: join(home, 'project') };
   // A real repository, because `.prick.local.toml` must be one git ignores.
   mkdirSync(where.project, { recursive: true });
-  const init = spawnSync('git', ['init', '--quiet', where.project], { encoding: 'utf8' });
+  // Only PATH and HOME: an inherited GIT_DIR (run from a git hook, say) would
+  // make `git init` re-initialise that repository instead of creating this one.
+  const init = spawnSync('git', ['init', '--quiet', where.project], {
+    encoding: 'utf8',
+    env: { PATH: process.env.PATH ?? '', HOME: where.home },
+  });
   if (init.status !== 0) throw new Error(`git init failed: ${init.stderr}`);
+  if (!existsSync(join(where.project, '.git'))) throw new Error('git init made no repository');
   writeFileSync(join(where.project, '.gitignore'), '.prick.local.toml\n');
   await steps(where);
 
@@ -275,11 +281,12 @@ async function record(prk, release, name, steps, scratch) {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   if (existsSync(where.config)) cpSync(where.config, join(out, 'config'), { recursive: true });
+  // Not the `.gitignore`: committed beside the fixture, it would make git skip
+  // the `.prick.local.toml` it ignores. The test writes its own.
   for (const file of ['.prick.toml', '.prick.local.toml']) {
     if (existsSync(join(where.project, file))) {
       mkdirSync(join(out, 'project'), { recursive: true });
       cpSync(join(where.project, file), join(out, 'project', file));
-      cpSync(join(where.project, '.gitignore'), join(out, 'project', '.gitignore'));
     }
   }
   if (hasProfiles(prk)) {
