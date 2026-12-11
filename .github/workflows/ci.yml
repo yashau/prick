@@ -701,6 +701,9 @@ jobs:
       - name: Source file size
         run: mise run lint:loc
 
+      - name: Fuzz lockfile in step with Cargo.lock
+        run: mise run lint:fuzz-lock
+
       # ---------------------------------------------------------------------
       # The deployment guard, run on EVERY push rather than only at deploy time.
       #

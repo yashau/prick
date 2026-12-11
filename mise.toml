@@ -185,7 +185,7 @@ wait_for = ["bootstrap:js"]
 # LINT — pure fan-out, every leaf individually runnable
 # ---------------------------------------------------------------------------
 [tasks.lint]
-description = "Every linter: clippy, oxlint, svelte-check, astro check, actionlint, zizmor, pinact, typos, file size"
+description = "Every linter: clippy, oxlint, svelte-check, astro check, actionlint, zizmor, pinact, typos, file size, fuzz lock"
 depends = [
   "lint:rust",
   "lint:fuzz",
@@ -197,6 +197,7 @@ depends = [
   "lint:pinact",
   "lint:typos",
   "lint:loc",
+  "lint:fuzz-lock",
 ]
 
 [tasks."lint:rust"]
@@ -267,6 +268,13 @@ description = "Fail if any source file exceeds 1000 lines"
 # tool-generated output is excluded, because "split this" is not advice the
 # author can act on.
 run = "node scripts/check-loc.mjs"
+
+[tasks."lint:fuzz-lock"]
+description = "Fail if fuzz/Cargo.lock holds a shared crate at a version Cargo.lock does not"
+# fuzz/ is its own cargo workspace with its own lockfile, and cargo updates the
+# two independently. A fuzz lock that drifts fuzzes a build no user runs. The
+# fix goes into the fuzz lock; see the header of check-fuzz-lock.mjs.
+run = "node scripts/check-fuzz-lock.mjs"
 
 [tasks.openapi]
 description = "Regenerate docs/openapi.json from the Hono router"
