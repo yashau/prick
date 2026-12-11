@@ -52,21 +52,15 @@ output = "prefix"
 # (~1 GB). Release builds add their target in the workflow, on the one runner
 # that needs it.
 [tools]
-node = "26.13.1"
+node = "26.15.0"
 pnpm = "12.21.0"
 
 # Stable does the work; the date-pinned nightly exists only to carry miri.
 # Pinning the date keeps the miri job from breaking on unrelated PRs when a
 # rolling nightly regresses. `rust-src` is required by `cargo miri setup`.
 rust = [
-  { version = "1.100.0", components = [
-    "rustfmt",
-    "clippy",
-  ] },
-  { version = "nightly-2026-09-29", components = [
-    "miri",
-    "rust-src",
-  ], profile = "minimal" },
+  { version = "1.100.0", components = ["rustfmt", "clippy"] },
+  { version = "nightly-2026-09-29", components = ["miri", "rust-src"], profile = "minimal" },
 ]
 
 # Dev tools use the `aqua:` backend: prebuilt, checksum-verified binaries with
