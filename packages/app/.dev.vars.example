@@ -13,7 +13,7 @@
 # This key is the whole ballgame: a D1 export without it is just ciphertext,
 # and losing it makes every stored secret unrecoverable. In production it is a
 # Worker secret (`wrangler secret put MASTER_KEY`), never a var.
-MASTER_KEY="ZGV2ZWxvcG1lbnQtb25seS1rZXktbm90LWZvci1wcm9kIQ=="
+MASTER_KEY="ZGV2ZWxvcG1lbnQtb25seS1rZXktbm90LWZvci1wcm8="
 
 # Retired keys, comma-separated, kept decryptable during a rotation. Leave
 # empty unless you are mid-rotation. Do not remove a retired key until zero
