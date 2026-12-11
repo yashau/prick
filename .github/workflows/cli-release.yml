@@ -240,9 +240,19 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
+      # One rustup, mise's own in ~/.cargo/bin; see rust-test in ci.yml.
+      - if: runner.os == 'macOS'
+        run: |
+          rm -rf ~/.rustup "$(brew --prefix)/etc/rustup"
+          brew uninstall rustup
+
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
+          # rustup-init refuses to set up beside another cargo or rustc on
+          # PATH. Every later step reaches its tools through mise's own PATH
+          # entries or `mise run`, never through a shim.
+          add_shims_to_path: false
           # Caching is off in BOTH directions. This workflow is reachable only
           # by a tag push, and it publishes to npm and creates a GitHub Release
           # -- so it is a publishing workflow in exactly the sense that makes a
