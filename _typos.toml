@@ -23,6 +23,11 @@ extend-exclude = [
   # extension rather than by directory, so the generated
   # `screenshots/README.md` is still spell-checked like any other prose.
   "screenshots/*.png",
+
+  # Fuzz seeds: inputs for the parsers, some deliberately malformed and some
+  # raw bytes a fuzzer found. They are data, not prose, and the pre-commit hook
+  # hands them to typos by name for the same reason as the PNGs above.
+  "fuzz/seeds/",
 ]
 
 [default]

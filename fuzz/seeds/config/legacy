@@ -1,0 +1,4 @@
+version = 1
+[profiles.default]
+api_url = "http://10.0.0.5:8787"
+credential = "credentials.json"

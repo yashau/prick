@@ -1,0 +1,6 @@
+project = "api"
+env = "staging"
+
+[[allow]]
+instance = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+issuer = "https://t.cloudflareaccess.com"

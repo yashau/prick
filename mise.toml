@@ -55,9 +55,9 @@ output = "prefix"
 node = "26.15.0"
 pnpm = "12.21.0"
 
-# Stable does the work; the date-pinned nightly exists only to carry miri.
-# Pinning the date keeps the miri job from breaking on unrelated PRs when a
-# rolling nightly regresses. `rust-src` is required by `cargo miri setup`.
+# Stable does the work; the date-pinned nightly exists only to carry miri and
+# cargo-fuzz, which both need unstable compiler flags. Pinning the date keeps
+# their jobs from breaking on unrelated PRs when a rolling nightly regresses. `rust-src` is required by `cargo miri setup`.
 rust = [
   { version = "1.100.0", components = ["rustfmt", "clippy"] },
   { version = "nightly-2026-09-29", components = ["miri", "rust-src"], profile = "minimal" },
@@ -90,7 +90,8 @@ rust = [
 # cargo-fuzz drives the libFuzzer targets in fuzz/. No aqua package either, so
 # it comes the same way as cargo-auditable: a prebuilt release binary where the
 # project publishes one, a source build where it does not. It runs on the
-# miri nightly above -- see `fuzz` below -- rather than on a toolchain of its own.
+# pinned nightly above -- see the FUZZ section -- rather than a toolchain of its
+# own.
 "cargo:cargo-fuzz" = "0.13.2"
 
 # ---------------------------------------------------------------------------
@@ -140,11 +141,17 @@ run = "lefthook install"
 # ---------------------------------------------------------------------------
 [tasks.fmt]
 description = "Format everything in place"
-depends = ["fmt:rust", "fmt:js"]
+depends = ["fmt:rust", "fmt:fuzz", "fmt:js"]
 
 [tasks."fmt:rust"]
 description = "rustfmt the cargo workspace"
 run = "cargo fmt --all"
+
+[tasks."fmt:fuzz"]
+description = "rustfmt the fuzz crate"
+# fuzz/ is a cargo workspace of its own (see fuzz/Cargo.toml), so `--all` on the
+# root workspace never reaches it. Every Rust gate names it separately.
+run = "cargo fmt --manifest-path fuzz/Cargo.toml --all"
 
 [tasks."fmt:js"]
 description = "Format the JS workspace with Oxfmt"
@@ -153,11 +160,15 @@ wait_for = ["bootstrap:js"]
 
 [tasks."fmt:check"]
 description = "Fail if anything is unformatted"
-depends = ["fmt:check:rust", "fmt:check:js"]
+depends = ["fmt:check:rust", "fmt:check:fuzz", "fmt:check:js"]
 
 [tasks."fmt:check:rust"]
 description = "rustfmt --check"
 run = "cargo fmt --all --check"
+
+[tasks."fmt:check:fuzz"]
+description = "rustfmt --check over the fuzz crate"
+run = "cargo fmt --manifest-path fuzz/Cargo.toml --all --check"
 
 [tasks."fmt:check:js"]
 description = "oxfmt --check"
@@ -171,6 +182,7 @@ wait_for = ["bootstrap:js"]
 description = "Every linter: clippy, oxlint, svelte-check, astro check, actionlint, zizmor, pinact, typos, file size"
 depends = [
   "lint:rust",
+  "lint:fuzz",
   "lint:js",
   "lint:svelte",
   "lint:docs",
@@ -184,6 +196,13 @@ depends = [
 [tasks."lint:rust"]
 description = "clippy over the whole workspace, warnings are errors"
 run = "cargo clippy --workspace --all-targets --all-features --locked -- -D warnings"
+
+[tasks."lint:fuzz"]
+description = "clippy over the fuzz crate, warnings are errors"
+# On stable, like lint:rust: clippy only checks, and nothing in the fuzz crate
+# needs nightly until cargo-fuzz adds its sanitizer flags at build time. The
+# crate restates the workspace lints, print_stdout and print_stderr included.
+run = "cargo clippy --manifest-path fuzz/Cargo.toml --all-targets --locked -- -D warnings"
 
 [tasks."lint:js"]
 description = "Oxlint across the JS workspace, warnings are errors"
@@ -292,7 +311,15 @@ wait_for = ["bootstrap:js"]
 # ---------------------------------------------------------------------------
 [tasks.test]
 description = "Rust, JS and repo-script test suites"
-depends = ["test:rust", "test:doc", "test:js", "test:scripts", "test:action", "test:mcp"]
+depends = [
+  "test:rust",
+  "test:doc",
+  "test:fuzz",
+  "test:js",
+  "test:scripts",
+  "test:action",
+  "test:mcp",
+]
 
 [tasks."test:rust"]
 description = "cargo nextest over the workspace"
@@ -301,6 +328,12 @@ run = "cargo nextest run --workspace --all-features --locked"
 [tasks."test:doc"]
 description = "Doc tests — nextest cannot run these, so they need their own pass"
 run = "cargo test --workspace --doc --locked"
+
+[tasks."test:fuzz"]
+description = "Unit tests of the fuzz crate's reference readers"
+# The readers in fuzz/src/lib.rs decide what every target calls a failure, so
+# they are tested on their own, on stable, without fuzzing anything.
+run = "cargo test --manifest-path fuzz/Cargo.toml --lib --locked"
 
 [tasks."test:js"]
 description = "Vitest against packages/app (@cloudflare/vitest-plugin)"
@@ -351,6 +384,30 @@ description = "Machine-checked proof that prick-core is pure (no I/O, no unsafe)
 tools = { rust = "nightly-2026-09-29" }
 env = { MIRIFLAGS = "-Zmiri-strict-provenance" }
 run = "cargo miri nextest run --package prick-core"
+
+# ---------------------------------------------------------------------------
+# FUZZ — libFuzzer targets for the parsers and formatters, in fuzz/
+# ---------------------------------------------------------------------------
+# fuzz/ is a cargo workspace of its own, with its own Cargo.lock: it builds on
+# the pinned nightly with sanitizer flags, and its dependencies stay out of the
+# CLI's lockfile. Each Rust gate covers it by name -- fmt:check:fuzz, lint:fuzz,
+# test:fuzz, deny:fuzz, audit:fuzz -- because the root workspace never sees it.
+#
+# The loop over targets lives in scripts/fuzz.mjs, which documents the corpus
+# layout and how to reproduce a crash.
+[tasks.fuzz]
+description = "Run every fuzz target for 60 seconds; fails on any crash, hang or broken property"
+tools = { rust = "nightly-2026-09-29" }
+run = "node scripts/fuzz.mjs"
+
+[tasks."fuzz:one"]
+description = "Run one fuzz target for longer (default 600 seconds)"
+usage = '''
+arg "<target>" help="A file name in fuzz/fuzz_targets/, without .rs"
+flag "--seconds <seconds>" default="600" help="How long to run it"
+'''
+tools = { rust = "nightly-2026-09-29" }
+run = "node scripts/fuzz.mjs --seconds {{ usage.seconds }} {{ usage.target }}"
 
 # ---------------------------------------------------------------------------
 # DEV / E2E
@@ -455,15 +512,30 @@ run = "cargo auditable build --locked --profile dist --package prk --bin prk --t
 # ---------------------------------------------------------------------------
 [tasks.deny]
 description = "cargo-deny: licences, bans, advisories and the git-source ban"
+depends = ["deny:rust", "deny:fuzz"]
+
+[tasks."deny:rust"]
+description = "cargo-deny over the cargo workspace"
 run = "cargo deny check"
 
+[tasks."deny:fuzz"]
+description = "cargo-deny over the fuzz crate's own Cargo.lock"
+# The same deny.toml: the fuzz crate is never published, but its dependencies
+# still build and run on every contributor's machine and in CI, so the bans,
+# the advisories and the git-source ban apply to them as much as to the CLI's.
+run = "cargo deny --manifest-path fuzz/Cargo.toml --config deny.toml check --allow license-not-encountered"
+
 [tasks.audit]
-description = "Advisory audit of both dependency trees"
-depends = ["audit:rust", "audit:js"]
+description = "Advisory audit of every dependency tree"
+depends = ["audit:rust", "audit:fuzz", "audit:js"]
 
 [tasks."audit:rust"]
 description = "RustSec advisories against Cargo.lock"
 run = "cargo audit --deny warnings"
+
+[tasks."audit:fuzz"]
+description = "RustSec advisories against fuzz/Cargo.lock"
+run = "cargo audit --deny warnings --file fuzz/Cargo.lock"
 
 [tasks."audit:js"]
 description = "npm advisories against the pnpm lockfile"
@@ -642,6 +714,7 @@ depends = [
   "deny",
   "audit",
   "miri",
+  "fuzz",
   "build",
   "e2e:install",
   "e2e",
