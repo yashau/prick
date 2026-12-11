@@ -273,12 +273,13 @@ jobs:
       # ships Homebrew's instead, outside ~/.cargo: mise-action's install runs
       # that one, but every later mise call sees the CARGO_HOME mise-action
       # exports, switches to a rustup of its own and reinstalls both
-      # toolchains. Removing Homebrew's rustup and its ~/.rustup makes the
-      # first install set up mise's own, which every later call then reuses.
+      # toolchains. Removing Homebrew's rustup and its state makes the first
+      # install set up mise's own, which every later call then reuses. The
+      # state goes first: brew warns about any it finds left behind.
       - if: runner.os == 'macOS'
         run: |
+          rm -rf ~/.rustup "$(brew --prefix)/etc/rustup"
           brew uninstall rustup
-          rm -rf ~/.rustup
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
