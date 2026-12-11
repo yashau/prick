@@ -31,7 +31,7 @@ after(() => {
  * @param {string[]} argv
  * @param {string[]} [failing]
  */
-function runMain(argv, failing = []) {
+function runMain(argv, failing = [], env = {}) {
   /** @type {string[][]} */
   const calls = [];
   /** @type {string[]} */
@@ -42,6 +42,7 @@ function runMain(argv, failing = []) {
   const err = [];
   const code = main(argv, {
     root,
+    env,
     run: (program, args) => {
       calls.push([program, ...args]);
       return failing.includes(args[2]) ? 1 : 0;
@@ -121,6 +122,41 @@ describe('main', () => {
       const { code, calls } = runMain(['--seconds', seconds]);
       assert.equal(code, 2, seconds);
       assert.equal(calls.length, 0, seconds);
+    }
+  });
+
+  it('takes the time from PRICK_FUZZ_SECONDS, so CI can lengthen a run without new arguments', () => {
+    const { code, calls, out } = runMain([], [], { PRICK_FUZZ_SECONDS: '360' });
+    assert.equal(code, 0);
+    assert.equal(calls.length, 3);
+    assert.ok(calls.every((call) => call.includes('-max_total_time=360')));
+    assert.ok(
+      out.some((line) => line.includes('ran 360s each')),
+      out.join('\n'),
+    );
+  });
+
+  it('lets --seconds override PRICK_FUZZ_SECONDS', () => {
+    const { code, calls } = runMain(['--seconds', '5'], [], { PRICK_FUZZ_SECONDS: '360' });
+    assert.equal(code, 0);
+    assert.ok(calls.every((call) => call.includes('-max_total_time=5')));
+  });
+
+  it('treats an empty PRICK_FUZZ_SECONDS as unset', () => {
+    const { code, calls } = runMain([], [], { PRICK_FUZZ_SECONDS: '' });
+    assert.equal(code, 0);
+    assert.ok(calls.every((call) => call.includes(`-max_total_time=${String(DEFAULT_SECONDS)}`)));
+  });
+
+  it('refuses a PRICK_FUZZ_SECONDS that is not a positive whole number, naming the variable', () => {
+    for (const seconds of ['0', '-5', '1.5', 'soon']) {
+      const { code, calls, err } = runMain([], [], { PRICK_FUZZ_SECONDS: seconds });
+      assert.equal(code, 2, seconds);
+      assert.equal(calls.length, 0, seconds);
+      assert.ok(
+        err.some((line) => line.includes('PRICK_FUZZ_SECONDS')),
+        err.join('\n'),
+      );
     }
   });
 });

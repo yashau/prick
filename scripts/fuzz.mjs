@@ -3,6 +3,11 @@
 //
 //   node scripts/fuzz.mjs                        every target, 60 seconds each
 //   node scripts/fuzz.mjs --seconds 600 render   one target, ten minutes
+//   PRICK_FUZZ_SECONDS=360 node scripts/fuzz.mjs every target, six minutes each
+//
+// `--seconds` wins over PRICK_FUZZ_SECONDS, and an empty variable counts as
+// unset. The variable is how CI's nightly run lengthens `mise run fuzz` without
+// a second task.
 //
 // `mise run fuzz` and `mise run fuzz:one` are the entry points; both put the
 // pinned nightly on PATH, which cargo-fuzz needs for its sanitizer flags.
@@ -81,6 +86,7 @@ export function fuzzArgs(target, seconds) {
 export function main(argv, io = {}) {
   const {
     root = fileURLToPath(new URL('..', import.meta.url)),
+    env = process.env,
     run = (program, args) =>
       spawnSync(program, args, { cwd: root, stdio: 'inherit', shell: false }).status ?? 1,
     makeDir = (dir) => mkdirSync(dir, { recursive: true }),
@@ -100,9 +106,14 @@ export function main(argv, io = {}) {
     return 2;
   }
 
-  const seconds = Number(parsed.values.seconds ?? DEFAULT_SECONDS);
+  const fromEnv = env.PRICK_FUZZ_SECONDS === '' ? undefined : env.PRICK_FUZZ_SECONDS;
+  const [source, raw] =
+    parsed.values.seconds === undefined
+      ? ['PRICK_FUZZ_SECONDS', fromEnv]
+      : ['--seconds', parsed.values.seconds];
+  const seconds = Number(raw ?? DEFAULT_SECONDS);
   if (!Number.isInteger(seconds) || seconds <= 0) {
-    logErr(`--seconds must be a positive integer, got ${String(parsed.values.seconds)}`);
+    logErr(`${source} must be a positive integer, got ${String(raw)}`);
     return 2;
   }
 
