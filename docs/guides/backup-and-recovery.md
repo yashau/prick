@@ -7,7 +7,7 @@ sidebar:
 
 :::danger[A D1 export without `MASTER_KEY` is just ciphertext]
 Secret values are encrypted with a key derived from `MASTER_KEY`. That key is
-**not** in the database, not in `wrangler.jsonc`, and not in any export.
+**not** in the database, not in `cloudflare.config.ts`, and not in any export.
 
 If you lose `MASTER_KEY`, every value in every backup you hold is permanently
 unrecoverable. There is no recovery key, no escrow, and no vendor who can help.
@@ -18,9 +18,17 @@ This is the single most common way people lose everything. Back up the key
 :::
 
 :::note[Before you begin]
-The CLI commands here need an authenticated machine. The `wrangler` commands
-need Cloudflare credentials instead. Start with
+The CLI commands here need an authenticated machine. The `cf` and `wrangler`
+commands need Cloudflare credentials instead. Start with
 [Authentication](/guides/authentication).
+
+`cf`, which the repository installs, covers creating, querying and migrating a
+D1 database, and its Time Travel history. Exporting a database to a file and
+loading one back are `wrangler d1 export` and `wrangler d1 execute --file`, so
+this guide runs Wrangler for those two steps with `pnpm dlx` at a pinned
+version, 4.172.0. Nothing in the repository depends on it. The database is named
+by its name, `prick`, and Wrangler finds it in the account named by
+`CLOUDFLARE_ACCOUNT_ID`.
 :::
 
 ## There are two things to back up
@@ -35,7 +43,7 @@ Both are required. Either one alone is useless.
 ## Backing up `MASTER_KEY`
 
 A Worker secret is write-only. Once installed you can list its name, but you
-cannot read the value back — not through `wrangler`, not through the dashboard.
+cannot read the value back — not through `cf`, not through the dashboard.
 So the only moment you can capture it is when you generate it:
 
 ```bash
@@ -68,10 +76,11 @@ That is a diagnosis, not a repair. Find the right key.
 ## Backing up the database
 
 ```bash
-pnpm --dir packages/app exec wrangler d1 export prick --remote --output backup.sql
+pnpm dlx wrangler@4.172.0 d1 export prick --remote --output backup.sql
 ```
 
-Check `wrangler d1 export --help` for the flags your pinned version accepts.
+`--remote` is required: without it the export reads a local development
+database instead.
 
 Cloudflare also keeps a point-in-time history of D1 databases, which recovers
 from an accidental delete without a file of your own — see Cloudflare's
@@ -106,31 +115,32 @@ Encrypt the file at rest.
 1. Create a database if you are restoring into a new account:
 
    ```bash
-   pnpm --dir packages/app exec wrangler d1 create prick
+   pnpm --dir packages/app exec cf d1 create --name prick
    ```
 
-2. Put the returned `database_id` in `packages/app/wrangler.jsonc`.
+2. Put the returned `uuid` in the `DB` binding's `id` in
+   `packages/app/cloudflare.config.ts`.
 
 3. Load the export:
 
    ```bash
-   pnpm --dir packages/app exec wrangler d1 execute prick --remote --file backup.sql
+   pnpm dlx wrangler@4.172.0 d1 execute prick --remote --file backup.sql
    ```
 
-4. Install the **same** `MASTER_KEY` the export was written under:
+4. Deploy:
 
    ```bash
-   pnpm --dir packages/app exec wrangler secret put MASTER_KEY
+   pnpm --dir packages/app exec cf deploy
+   ```
+
+5. Install the **same** `MASTER_KEY` the export was written under, and verify:
+
+   ```bash
+   pnpm --dir packages/app exec cf workers secrets update MASTER_KEY --worker prick --type secret_text
    ```
 
    If the data spans a rotation, install `MASTER_KEY_OLD` too. See
    [Key rotation](/guides/key-rotation).
-
-5. Deploy, and verify:
-
-   ```bash
-   pnpm --dir packages/app exec wrangler deploy
-   ```
 
 6. Read a secret back and compare it against something you know:
 
@@ -176,7 +186,7 @@ three consequences:
   copy you keep running its own id:
 
   ```bash
-  pnpm --dir packages/app exec wrangler d1 execute <COPY_DATABASE> --remote     --command "UPDATE instance SET id = lower(hex(randomblob(16)));"
+  pnpm --dir packages/app exec cf d1 query <COPY_DATABASE_ID> --sql "UPDATE instance SET id = lower(hex(randomblob(16)));"
   ```
 
   Then redeploy the copy's Worker. Each Worker isolate reads the id once and

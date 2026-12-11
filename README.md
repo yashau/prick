@@ -501,16 +501,17 @@ Deploy it to your own account. This repository never deploys it for you.
 ```bash
 git clone https://github.com/yashau/prick && cd prick
 mise trust && mise run bootstrap
-pnpm --filter @prick/app exec wrangler d1 create prick   # paste the database_id into wrangler.jsonc
-# set "routes" and the ACCESS_* vars in packages/app/wrangler.jsonc — see the Quickstart
-openssl rand -base64 32 | pnpm --filter @prick/app exec wrangler secret put MASTER_KEY
-pnpm --filter @prick/app exec wrangler d1 migrations apply prick --remote
-pnpm --filter @prick/app exec wrangler deploy
+cd packages/app
+pnpm exec cf d1 create --name prick   # paste the uuid into cloudflare.config.ts
+# set `domains` and the ACCESS_* text bindings in cloudflare.config.ts — see the Quickstart
+pnpm exec cf d1 migrations apply <database-uuid> --dir drizzle/migrations
+pnpm exec cf deploy
+pnpm exec cf workers secrets update MASTER_KEY --worker prick --type secret_text   # paste `openssl rand -base64 32`, and back it up
 ```
 
 > [!IMPORTANT]
 > Put **Cloudflare Access** in front of the hostname before you put a secret in it. The Worker ships
-> with `workers_dev` and `preview_urls` disabled and CI asserts both on every push, because an
+> with `workersDev` and `previewUrls` disabled and CI asserts both on every push, because an
 > unprotected hostname serves the entire application without a JWT.
 
 Then sign in. The first sign-in creates a **profile** — a local name for the server and its session

@@ -27,18 +27,18 @@ in the clear, `MASTER_KEY` or no `MASTER_KEY`.
 
 ## Who is trusted
 
-| Party                            | Trusted with                                                                       |
-| -------------------------------- | ---------------------------------------------------------------------------------- |
-| Anyone who can `wrangler deploy` | **Everything.** See below                                                          |
-| Cloudflare                       | Running the Worker and D1, and authenticating at the edge                          |
-| A global administrator           | Every value in the system                                                          |
-| The prick server                 | Storing and returning values. **Not** with choosing what code runs on your machine |
+| Party                      | Trusted with                                                                       |
+| -------------------------- | ---------------------------------------------------------------------------------- |
+| Anyone who can `cf deploy` | **Everything.** See below                                                          |
+| Cloudflare                 | Running the Worker and D1, and authenticating at the edge                          |
+| A global administrator     | Every value in the system                                                          |
+| The prick server           | Storing and returning values. **Not** with choosing what code runs on your machine |
 
 ## The three things you should know before adopting this
 
 ### 1. Deploy access is total access
 
-Anyone who can run `wrangler deploy` against your account can read `MASTER_KEY`
+Anyone who can run `cf deploy` against your account can read `MASTER_KEY`
 — by deploying a Worker that prints it, or simply by replacing prick with
 something that exfiltrates every value it decrypts. There is no grant, no role
 and no audit configuration that changes this.

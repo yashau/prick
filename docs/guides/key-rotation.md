@@ -6,8 +6,8 @@ sidebar:
 ---
 
 :::note[Before you begin]
-The CLI and UI steps here need an authenticated machine. The `wrangler` steps
-need Cloudflare credentials instead. Start with
+The CLI and UI steps here need an authenticated machine. The `cf` steps need
+Cloudflare credentials instead. Start with
 [Authentication](/guides/authentication).
 :::
 
@@ -70,7 +70,7 @@ You need the value of the key currently in use. This is the step that fails if
 you never recorded it.
 
 ```bash
-pnpm --dir packages/app exec wrangler secret put MASTER_KEY_OLD
+pnpm --dir packages/app exec cf workers secrets update MASTER_KEY_OLD --worker prick --type secret_text
 ```
 
 `MASTER_KEY_OLD` may name **more than one** retired key, comma-separated. Base64
@@ -79,7 +79,7 @@ contains no comma in either alphabet, so the separator is unambiguous here.
 ### 3. Install the new key
 
 ```bash
-pnpm --dir packages/app exec wrangler secret put MASTER_KEY
+pnpm --dir packages/app exec cf workers secrets update MASTER_KEY --worker prick --type secret_text
 ```
 
 Each entry must be base64 that decodes to exactly 32 bytes, and the ring refuses
@@ -95,7 +95,7 @@ the rotation has not actually happened:
 ### 4. Deploy
 
 ```bash
-pnpm --dir packages/app exec wrangler deploy
+pnpm --dir packages/app exec cf deploy
 ```
 
 From this moment, **new writes use the new key**. Existing rows still decrypt
@@ -203,11 +203,11 @@ that before removing anything.
 Only when every retired key id reports zero rows may you remove it:
 
 ```bash
-pnpm --dir packages/app exec wrangler secret delete MASTER_KEY_OLD
+pnpm --dir packages/app exec cf workers secrets delete MASTER_KEY_OLD --worker prick
 ```
 
 ```bash
-pnpm --dir packages/app exec wrangler deploy
+pnpm --dir packages/app exec cf deploy
 ```
 
 ## Why a rekey does not bump the version

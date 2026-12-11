@@ -26,7 +26,7 @@ any of them shadows the pinned version.
 
 ## Tasks
 
-`mise run <task>` is the entry point for everything. Invoking `cargo`, `pnpm`, `oxlint`, `oxfmt` or `wrangler`
+`mise run <task>` is the entry point for everything. Invoking `cargo`, `pnpm`, `oxlint`, `oxfmt` or `cf`
 directly bypasses the pins and the `TZ=UTC` every task sets — reach for a task first, and add one if
 none fits. `mise tasks` lists them all with descriptions.
 
@@ -62,7 +62,7 @@ notice advisories against transitive crates.
 | `fmt:check`     | Fails if anything is unformatted                                                        | `fmt:check:rust`, `fmt:check:fuzz`, `fmt:check:js`                                                                                      |
 | `lint`          | clippy, Oxlint, svelte-check, astro check, actionlint, zizmor, pinact, typos, file size | `lint:rust`, `lint:fuzz`, `lint:js`, `lint:svelte`, `lint:docs`, `lint:actions`, `lint:zizmor`, `lint:pinact`, `lint:typos`, `lint:loc` |
 | `typecheck`     | TypeScript across the workspace                                                         | —                                                                                                                                       |
-| `test`          | Rust, doc, fuzz-reader, Worker, script, action and MCP suites                           | `test:rust`, `test:doc`, `test:fuzz`, `test:js`, `test:scripts`, `test:action`, `test:mcp`                                              |
+| `test`          | Rust, doc, fuzz-reader, Worker, script, action, MCP and e2e-harness suites              | `test:rust`, `test:doc`, `test:fuzz`, `test:js`, `test:scripts`, `test:action`, `test:mcp`, `test:harness`                              |
 | `openapi:check` | Fails if `docs/openapi.json` is stale                                                   | regenerate with `openapi`                                                                                                               |
 | `deny`          | Licences, bans, advisories, the git-source ban                                          | `deny:rust`, `deny:fuzz`                                                                                                                |
 | `audit`         | Advisories against every dependency tree                                                | `audit:rust`, `audit:fuzz`, `audit:js`                                                                                                  |
@@ -114,15 +114,15 @@ and the RustSec check that reads a built binary's embedded dependency list. You 
 
 ### Local development
 
-| Task                          | Does                                                |
-| ----------------------------- | --------------------------------------------------- |
-| `dev`                         | Worker + SvelteKit dev server                       |
-| `demo`                        | A signed-in, seeded copy of the app, for browsing   |
-| `docs:dev`                    | Documentation site with hot reload                  |
-| `docs:build` / `docs:preview` | Build the docs site / serve the built output        |
-| `openapi`                     | Regenerate `docs/openapi.json` from the Hono router |
-| `fmt`                         | Format everything in place                          |
-| `clean`                       | Remove build outputs and installed dependencies     |
+| Task                          | Does                                                    |
+| ----------------------------- | ------------------------------------------------------- |
+| `dev`                         | Worker + SvelteKit dev server                           |
+| `demo`                        | A signed-in, seeded copy of the app, for browsing       |
+| `docs:dev`                    | Documentation site with hot reload                      |
+| `docs:build` / `docs:preview` | Build the docs site / build it and serve it as deployed |
+| `openapi`                     | Regenerate `docs/openapi.json` from the Hono router     |
+| `fmt`                         | Format everything in place                              |
+| `clean`                       | Remove build outputs and installed dependencies         |
 
 `dev`, `demo`, `docs:dev` and `docs:preview` are servers: they do not exit. Do not block a turn on one.
 
@@ -134,10 +134,10 @@ projects, environments, secrets with history and a few audited reads, and serves
 loopback. `PRICK_DEMO_ROLE` (`admin`, `writer`, `reader`) changes who you are signed in as;
 `PRICK_DEMO_PORT` moves it off 7788.
 
-**Stop `demo` before running `ci` or `e2e`.** It holds `e2e/.playwright` and keeps the built Worker
-open, so on Windows `build:js` fails with a bare "task failed" and `e2e` refuses to clear its work
-directory. Neither failure names the demo server as the cause. Ctrl-C is enough; a killed parent
-leaves `workerd` behind, and then only stopping that process frees the directory.
+**Stop `demo` before running `e2e`.** It serves its Workers out of `e2e/.playwright`, so on Windows
+`e2e` refuses to clear its work directory, and the failure does not name the demo server as the
+cause. Ctrl-C is enough; a killed parent leaves `workerd` behind, and then only stopping that process
+frees the directory.
 
 ## Rules that are enforced by tooling
 
@@ -231,6 +231,7 @@ Breaking these fails the build, not review.
 | Crypto (envelope, AAD, keyring)            | `packages/app/src/lib/server/crypto/`          |
 | Access JWT verification                    | `packages/app/src/lib/server/auth/`            |
 | Hono route mounting and middleware         | `packages/app/src/lib/server/http/`            |
+| Worker deployment config (`cf`, `vite`)    | `packages/app/cloudflare.config.ts`            |
 | Drizzle schema                             | `packages/app/src/lib/server/db/schema.ts`     |
 | UI routes                                  | `packages/app/src/routes/`                     |
 | Prose documentation                        | `docs/` (root, not `packages/docs/`)           |

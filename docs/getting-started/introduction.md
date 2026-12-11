@@ -68,8 +68,8 @@ that organises your secrets is what controls access to them.
 - **The CLI talks only to your Worker.** It is a pure HTTP client: it presents
   your Access credential, and everything else — encryption, authorization,
   audit — happens server-side.
-- **Deployment is `wrangler deploy`.** Provisioning happens once per install, so
-  it belongs to Cloudflare's own tooling rather than to a `prk init` command.
+- **Deployment is `cf deploy`.** Provisioning happens once per install, so it
+  belongs to Cloudflare's own tooling rather than to a `prk init` command.
 - **Bulk writes are atomic.** An environment-wide write is one D1 `batch()`,
   which is a real transaction, so an environment is never half-written.
 - **Every mutation carries an audit row.** The audit insert is the last statement

@@ -76,7 +76,7 @@ for a Windows contributor. Node is guaranteed present because mise installed it.
 | `mise run fmt`           | Format everything in place                                                              |
 | `mise run lint`          | clippy, Oxlint, svelte-check, astro check, actionlint, zizmor, pinact, typos, file size |
 | `mise run typecheck`     | TypeScript across the workspace                                                         |
-| `mise run test`          | Rust, doc, Worker, script, action and MCP suites                                        |
+| `mise run test`          | Rust, doc, Worker, script, action, MCP and e2e-harness suites                           |
 | `mise run openapi`       | Regenerate `docs/openapi.json` from the Hono router                                     |
 | `mise run openapi:check` | Fail if `docs/openapi.json` is stale                                                    |
 | `mise run miri`          | The purity proof for `prick-core`                                                       |
@@ -113,8 +113,8 @@ only thing `build:rust` adds is `--release`, which the release workflow does on
 a tag. A green `mise run ci` is therefore a green CI run.
 
 `dev`, `demo`, `docs:dev` and `docs:preview` are servers: they do not exit.
-**Stop `demo` before running `ci` or `e2e`** — it holds the Playwright work
-directory and keeps the built Worker open, and on Windows neither failure names
+**Stop `demo` before running `e2e`** — it serves its Workers out of the
+Playwright work directory, and on Windows the failure to clear it does not name
 the demo server as the cause.
 
 ## Who owns what
@@ -149,10 +149,12 @@ call, or a dependency with a C shim. Impure code belongs in `prick-api`,
 
 ### Deployment guard
 
-`workers_dev` and `preview_urls` must be explicitly `false` in the wrangler
-config. The `workflows` job in `.github/workflows/ci.yml` greps for both on
-**every push to `main` and every pull request**, whatever paths changed. It needs no secrets, so it runs on forks and on pull requests
-from them.
+`workersDev` and `previewUrls` must be explicitly `false` in
+`packages/app/cloudflare.config.ts`. The `workflows` job in
+`.github/workflows/ci.yml` greps for both on **every push to `main` and every
+pull request**, whatever paths changed. It needs no secrets, so it runs on forks
+and on pull requests from them. The e2e harness checks the same two settings in
+the built Worker configuration, the one `cf deploy` uploads.
 
 This is the only invariant in the repository that, if broken, exposes every
 secret in the installation to the open internet: a hostname Cloudflare Access
