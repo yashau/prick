@@ -195,7 +195,10 @@ Breaking these fails the build, not review.
 11. **Never break reading the previous release's on-disk layout.** `credentials.json` stays wire
     version 1 and readable by the previous release, and updating writes nothing. A `config.toml`
     change whose loss on rewrite would weaken a check bumps its `version`. Every layout change adds
-    a test against the old layout.
+    a test against the old layout. After each CLI release, record what its binary writes with
+    `mise run fixtures:disk <prk> <tag>` and commit the result: `crates/prk/tests/on_disk.rs`
+    loads every recorded release with the current build. A new URL form is one line in
+    `crates/prk/tests/fixtures/on-disk/urls.txt`, recorded the same way.
 12. **A profile name is a local label.** It never identifies a server, never becomes a path, and
     is never the only thing in a committed file that selects a server. The instance pin
     identifies the server.

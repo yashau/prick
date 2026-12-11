@@ -1,0 +1,16 @@
+[
+  {
+    "api_url": "http://127.0.0.1:47919",
+    "credential_unreadable": false,
+    "default": true,
+    "env": null,
+    "expires_at": 1797099296,
+    "instance": "5eed0000000000000000000000000001",
+    "issuer": "http://127.0.0.1:47919",
+    "name": "production",
+    "project": null,
+    "server": "127.0.0.1",
+    "service_token_client_id": null,
+    "signed_in": true
+  }
+]
