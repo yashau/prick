@@ -5,6 +5,23 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # THE NIGHTLY FUZZ RUN. Every check but `fuzz` skips on it: the commit it runs
+  # against already passed the full graph when it was pushed to main, and
+  # nothing but time changes overnight, so a second full run would spend an hour
+  # of runners -- miri, three operating systems, a browser suite -- to repeat a
+  # result. What time does change is how deep a fuzzer has looked, so that is
+  # what runs: each target for six minutes, on a corpus that grows night to
+  # night. A crash turns the run red on main, the same as any failure there.
+  schedule:
+    - cron: "43 2 * * *"
+  # The nightly run on demand, on any branch. `fuzz_seconds` shortens it to try
+  # a change to this path; `fuzz` has a timeout sized for 360.
+  workflow_dispatch:
+    inputs:
+      fuzz_seconds:
+        description: Seconds each fuzz target runs for
+        type: number
+        default: 360
 
 # Least privilege by default. Individual jobs widen this only where they must.
 permissions:
@@ -12,8 +29,11 @@ permissions:
 
 # Cancel superseded runs on a pull request, never on main: a main run feeds the
 # cache that every PR reads from, and a cancelled main run leaves it stale.
+# The nightly run has a group of its own: sharing main's would queue an hour of
+# fuzzing in front of the next push to main, and replace one queued push run
+# with the next.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '-nightly' || '' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
@@ -58,6 +78,10 @@ jobs:
   # Which halves of the repository were touched. Everything downstream except
   # `workflows` is gated on this, and every gated job is therefore allowed to
   # report "skipped" -- see the `ci-ok` job for why that is safe.
+  #
+  # A schedule or dispatch has no diff to filter, so the filter does not run on
+  # one: every path output is then empty, every gated job skips, and `nightly`
+  # is what starts `fuzz`.
   # ---------------------------------------------------------------------------
   changes:
     name: changes
@@ -74,12 +98,15 @@ jobs:
       docs: ${{ steps.filter.outputs.docs }}
       e2e: ${{ steps.filter.outputs.e2e }}
       version: ${{ steps.filter.outputs.version }}
+      nightly: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: github.event_name == 'push' || github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - id: filter
+        if: github.event_name == 'push' || github.event_name == 'pull_request'
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           # Parsed as YAML by the action, so anchors work and nested lists are
@@ -303,7 +330,8 @@ jobs:
       - run: mise run miri
 
   # ---------------------------------------------------------------------------
-  # Fuzzing: every libFuzzer target in fuzz/ for 60 seconds.
+  # Fuzzing: every libFuzzer target in fuzz/ for 60 seconds, or six minutes on
+  # the nightly run.
   #
   # A smoke run, not a search: a minute per target replays every committed
   # seed -- including each input that once found a bug -- and explores a little
@@ -311,15 +339,22 @@ jobs:
   # targets check. The crate's own fmt, clippy and unit tests run here too,
   # because rust-fmt, rust-lint and rust-test cover the root workspace and
   # fuzz/ is a workspace of its own.
+  #
+  # The nightly run is the search. Its working corpus (fuzz/corpus/, never
+  # committed) is cached and restored the next night, so each run starts where
+  # the last one stopped. Pull requests neither read nor write that cache: a
+  # corpus an hour of fuzzing a night has grown would make the minute a pull
+  # request gets mostly replay.
   # ---------------------------------------------------------------------------
   fuzz:
     name: fuzz
     needs: changes
-    if: needs.changes.outputs.fuzz == 'true'
+    if: needs.changes.outputs.fuzz == 'true' || needs.changes.outputs.nightly == 'true'
     runs-on: ubuntu-24.04
     # Ten targets at a minute each, plus a sanitizer build of the crates they
-    # call into.
-    timeout-minutes: 30
+    # call into. Nightly: ten at six minutes, the same build, and the corpus
+    # restore and save.
+    timeout-minutes: ${{ needs.changes.outputs.nightly == 'true' && 90 || 30 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -339,7 +374,27 @@ jobs:
       - run: mise run fmt:check:fuzz
       - run: mise run lint:fuzz
       - run: mise run test:fuzz
-      - run: mise run fuzz
+      # Keyed by run, so every night saves a new entry and restores the newest
+      # by prefix: the corpus only grows. Entries a week unread are evicted.
+      - if: needs.changes.outputs.nightly == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: fuzz/corpus/
+          key: fuzz-corpus-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: fuzz-corpus-
+      - id: fuzz-run
+        run: mise run fuzz
+        env:
+          # Empty, and so 60 seconds, except on the nightly run.
+          PRICK_FUZZ_SECONDS: ${{ needs.changes.outputs.nightly == 'true' && (inputs.fuzz_seconds || 360) || '' }}
+      # Saved after a crash as well: what a failing night found is still the
+      # starting point for the next. A cancelled run, or one that failed before
+      # fuzzing, saves nothing.
+      - if: needs.changes.outputs.nightly == 'true' && !cancelled() && steps.fuzz-run.outcome != 'skipped'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: fuzz/corpus/
+          key: fuzz-corpus-${{ github.run_id }}-${{ github.run_attempt }}
       # libFuzzer writes each crashing input to fuzz/artifacts/<target>/. The
       # log names the file; the upload is what lets it be replayed locally with
       # `cargo fuzz run <target> <file>`. Inputs are fuzzer-generated bytes,
@@ -591,10 +646,12 @@ jobs:
   # Deliberately NOT gated on paths-filter. The deployment guard and the
   # server-load grep below are project rules that must hold for every commit,
   # and gating this job on `.github/**` would mean a pull request touching only
-  # packages/app never runs either of them.
+  # packages/app never runs either of them. Skipped on the nightly run, which
+  # changes no file these check.
   # ---------------------------------------------------------------------------
   workflows:
     name: workflows
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
