@@ -305,6 +305,17 @@ description = "Fail if the API breaks a client of the latest app-v release (oasd
 run = "node scripts/api-compat.mjs"
 wait_for = ["openapi:check"]
 
+[tasks."fixtures:disk"]
+description = "Record what a released prk writes to disk as test fixtures (by hand, once per release)"
+# Run with the release's own binary after cutting it, never in CI: CI runs no
+# released binary. Writes crates/prk/tests/fixtures/on-disk/<release>/, which
+# tests/on_disk.rs loads with the current build. See AGENTS.md, rule 11.
+usage = '''
+arg "<prk>" help="Path to the released prk binary"
+arg "<release>" help="Its tag, e.g. v2026.1119.0"
+'''
+run = "node scripts/disk-fixtures.mjs {{ usage.prk }} {{ usage.release }}"
+
 [tasks."lint:actions"]
 description = "actionlint over .github/workflows"
 run = "actionlint"

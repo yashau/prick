@@ -315,6 +315,30 @@ every file an older build reads still has the bytes it had. A field whose loss
 on rewrite by an older build would weaken a check bumps `CONFIG_VERSION`
 instead, so the older build refuses the file rather than rewriting it.
 
+#### What each release wrote
+
+`crates/prk/tests/fixtures/on-disk/<release>/` holds what a released `prk` itself
+wrote, one case per directory: a sign-in, two servers with every field
+`prk profile set` records and the default moved, a rename and its tombstone,
+`.prick.toml` and `.prick.local.toml` pins, and one profile per URL form in
+`urls.txt`. Each case keeps that binary's own `prk --json profile list` (and
+`profile show` from the pinned project) as `expect.json`. `tests/on_disk.rs`
+loads every case of every release with the current build and requires the same
+output, no write on read, a `profile remove` of each profile that leaves the
+rest as they were, and session files written back exactly as the release wrote
+them. The pre-profiles release (2026.1004.0) contributes its one
+`credentials.json`, which must read as the `default` profile.
+
+The files are recorded by hand, never in CI, with the release's own binary:
+
+```bash
+mise run fixtures:disk ./prk v2026.1119.0
+```
+
+Sign-ins go to a stub on fixed loopback ports with fixed instance ids, so a
+re-run changes nothing but token expiry times. A new URL form is one line in
+`urls.txt` and a re-run for each release whose binary you have.
+
 ## End-to-end
 
 Playwright against a locally built Worker, with its own Access harness under
