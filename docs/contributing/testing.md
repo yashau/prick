@@ -1,6 +1,6 @@
 ---
 title: Testing
-description: The four test suites, what miri can honestly prove, and how Access is exercised for real rather than mocked.
+description: The test suites, what miri can honestly prove, what the fuzz targets check, and how Access is exercised for real rather than mocked.
 sidebar:
   order: 2
 ---
@@ -9,18 +9,20 @@ sidebar:
 mise run test
 ```
 
-That fans out to six suites. Playwright and miri are separate.
+That fans out to seven suites. Playwright, miri and the fuzz targets are separate.
 
 | Suite          | Runner                                  | Task                    |
 | -------------- | --------------------------------------- | ----------------------- |
 | Rust           | `cargo nextest`                         | `mise run test:rust`    |
 | Rust doc tests | `cargo test --doc`                      | `mise run test:doc`     |
+| Fuzz readers   | `cargo test` in `fuzz/`                 | `mise run test:fuzz`    |
 | Worker         | Vitest with `@cloudflare/vitest-plugin` | `mise run test:js`      |
 | Repo scripts   | `node --test`                           | `mise run test:scripts` |
 | GitHub Action  | `node --test`                           | `mise run test:action`  |
 | MCP server     | `node --test`                           | `mise run test:mcp`     |
 | End-to-end     | Playwright                              | `mise run e2e`          |
 | Purity proof   | `cargo miri nextest`                    | `mise run miri`         |
+| Fuzzing        | `cargo fuzz` (libFuzzer)                | `mise run fuzz`         |
 
 Doc tests get their own pass because nextest cannot run them. The action and the
 MCP server run under plain Node rather than workerd, so they use `node:test`
@@ -115,6 +117,41 @@ someone adds a file read, a clock call or an FFI dependency.
 
 The nightly toolchain it uses is date-pinned. A rolling nightly makes the job
 flaky on unrelated pull requests.
+
+## What the fuzz targets check
+
+```bash
+mise run fuzz                              # every target, 60 seconds each
+mise run fuzz:one render --seconds 3600    # one target, for as long as you like
+```
+
+`fuzz/` holds one libFuzzer target per parser or formatter that reads input
+someone else controls: `.env` documents, key names, the output formats, CalVer,
+server URLs, the TOML files `prk` loads, scopes and path segments, redaction, a
+server's response headers and `<title>`, and the OAuth redirect. Each target's
+header lists its properties. Not panicking is the floor; most targets check that
+output reads back as its input, through a reader in `fuzz/src/lib.rs` written
+from the consumer's grammar rather than from prick's formatter:
+
+- `env` output is read back by `dotenv::parse`.
+- `shell` output is read by a POSIX-shell reader that refuses any character
+  reaching the shell unquoted.
+- `yaml` output is read by a reader that accepts only what YAML 1.2 and YAML 1.1
+  readers both read back unchanged.
+- `json` output is read by `serde_json`.
+- A key that fails `keyname::validate` is never written, in any format.
+- `redact` is checked against a reference that covers every occurrence of every
+  secret, overlapping ones included.
+
+The targets run on the date-pinned nightly miri uses. Inputs that once found a
+bug are committed under `fuzz/seeds/<target>/`, so every run replays them. A
+crash leaves its input in `fuzz/artifacts/<target>/`; reproduce it with
+`cargo fuzz run <target> <file>` under that nightly, fix the code under test with
+a unit test, and add the input to the target's seeds.
+
+CI runs every target for 60 seconds when a fuzzed crate or `fuzz/` changes. That
+is a smoke run that replays the seeds and explores a little around them. A
+longer search is `fuzz:one`, run on purpose.
 
 ## The write-path suite
 

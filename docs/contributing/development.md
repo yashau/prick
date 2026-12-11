@@ -80,6 +80,7 @@ for a Windows contributor. Node is guaranteed present because mise installed it.
 | `mise run openapi`       | Regenerate `docs/openapi.json` from the Hono router                                     |
 | `mise run openapi:check` | Fail if `docs/openapi.json` is stale                                                    |
 | `mise run miri`          | The purity proof for `prick-core`                                                       |
+| `mise run fuzz`          | Every fuzz target for 60 seconds; fails on a crash, a hang or a broken property         |
 | `mise run e2e`           | Playwright                                                                              |
 | `mise run build`         | CLI, Worker bundle and MCP server                                                       |
 | `mise run docs:dev`      | The documentation site, with hot reload                                                 |

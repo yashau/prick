@@ -100,6 +100,10 @@ yours to hold.
 - **Worker** — vitest with `@cloudflare/vitest-plugin`, against real D1 in miniflare, offline.
 - **E2E** — Playwright against a locally built Worker, with its own Access harness.
 - **Scripts, the action and the MCP server** — `node:test`. They run under plain Node, not workerd.
+- **Fuzzing** — `mise run fuzz` runs every libFuzzer target in `fuzz/` for 60 seconds on the pinned
+  nightly. Most targets check that output reads back as its input, not only that nothing panics. A
+  crash is a bug in the code under test: fix it there with a unit test, and add the input to
+  `fuzz/seeds/<target>/`. See `docs/contributing/testing.md`.
 
 If you add `unsafe`, it belongs in `prick-exec`, it needs a `// SAFETY:` comment, and it needs
 integration tests — miri cannot check it.
