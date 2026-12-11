@@ -274,6 +274,11 @@ Status is classified **before** the response body is parsed, which is what turns
 a proxy's HTML error page into this message rather than an unreadable decoding
 error.
 
+`prk secrets download` reports this too when an export holds a key outside the
+key-name grammar, `[A-Za-z_][A-Za-z0-9_]*`. Your Worker applies that grammar to
+every write, so such a key means the answer did not come from a deployment
+keeping the API's contract, and nothing is written.
+
 ### `MITIGATED` (exit 7)
 
 Cloudflare intercepted the request at the edge, so it never reached your Worker.
