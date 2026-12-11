@@ -46,9 +46,9 @@
   // there is also no `binding` -- a binding exists so that Worker code can
   // fetch an asset, and there is no Worker code here.
   //
-  // `not_found_handling` points at the 404 page Starlight generates. Left at
-  // its default ("none") a miss would return a bare, unstyled 404 from the
-  // runtime.
+  // `not_found_handling` points at `404.html`, built from
+  // `src/pages/404.astro`. Left at its default ("none") a miss would return a
+  // bare, unstyled 404 from the runtime.
   // ---------------------------------------------------------------------------
   "assets": {
     "directory": "./dist",

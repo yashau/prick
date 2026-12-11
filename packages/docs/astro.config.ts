@@ -35,6 +35,10 @@ export default defineConfig({
   // the assets runtime.
   build: { format: "directory" },
 
+  // A warning fails the build. See `strict-logger.mjs` for why this is a log
+  // destination: Astro offers no other hook that sees every warning.
+  logger: { entrypoint: "./strict-logger.mjs" },
+
   // ---------------------------------------------------------------------------
   // `security.csp` is deliberately LEFT OFF. This was tried, measured, and
   // rejected -- do not switch it on without repeating the measurement.
@@ -102,10 +106,13 @@ export default defineConfig({
       // Adding a page to an existing directory requires no change here.
       sidebar: sidebarGroups(),
 
-      // Starlight ships a 404 route out of the box. Overriding it would mean
-      // adding a file to `docs/`, which belongs to another workstream, so the
-      // built-in page stands. `wrangler.jsonc` points `not_found_handling` at
-      // the `/404.html` it produces.
+      // The 404 page is `src/pages/404.astro`. Starlight's built-in route looks
+      // its content up as entry `404` of the docs collection, which here would
+      // mean a `docs/404.md`: a documentation page Starlight also renders at
+      // `/404/`, colliding with the route. Without that entry the lookup logs a
+      // warning, and a warning fails this build. `wrangler.jsonc` points
+      // `not_found_handling` at the `/404.html` the page produces.
+      disable404Route: true,
     }),
   ],
 });

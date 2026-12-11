@@ -1,0 +1,36 @@
+---
+/**
+ * The page served for any address the site does not publish.
+ *
+ * `wrangler.jsonc` sets `not_found_handling: "404-page"`, so the assets
+ * runtime answers a miss with this page's output, `dist/404.html`, under a 404
+ * status.
+ *
+ * It lives here rather than in `docs/` because it belongs to the site, not to
+ * the documentation. As `docs/404.md` it would also be an entry of the docs
+ * collection, which Starlight renders at `/404/` as well, colliding with this
+ * route. `disable404Route` in `astro.config.ts` hands the route to this file.
+ */
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
+
+export const prerender = true;
+---
+
+<StarlightPage
+  frontmatter={{
+    title: "Page not found",
+    description: "No page of the prick documentation is published at this address.",
+    template: "splash",
+    editUrl: false,
+    pagefind: false,
+    hero: {
+      tagline:
+        "No page of the documentation is published at this address. Search the site, or start from one of these.",
+      actions: [
+        { text: "Overview", link: "/", icon: "right-arrow" },
+        { text: "Quickstart", link: "/getting-started/quickstart/", variant: "minimal" },
+        { text: "CLI reference", link: "/reference/cli/", variant: "minimal" },
+      ],
+    },
+  }}
+/>
