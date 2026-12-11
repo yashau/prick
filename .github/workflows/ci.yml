@@ -30,13 +30,13 @@ env:
   # Read by every mise-action call site below, so there is one string to bump
   # rather than ten to keep in step.
   #
-  # NOT the newest release, deliberately. 2026.11.8 is the newest that has
+  # NOT the newest release, deliberately. 2026.12.5 is the newest that has
   # cleared the same 72-hour cooldown `pnpm-workspace.yaml` applies to every npm
   # dependency (`minimumReleaseAge: 4320`), and the argument recorded there is
   # the argument here: a malicious release is almost always spotted and pulled
   # inside three days, so declining to run one younger than that turns most of
   # those incidents into a non-event. Bump this to whatever is three days old.
-  PINNED_MISE_VERSION: "2026.11.8"
+  PINNED_MISE_VERSION: "2026.12.5"
 
   # Incremental artefacts are large, never reused across CI runs, and poison the
   # cache with several hundred MB of dead weight.
@@ -192,7 +192,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
       - run: mise run fmt:check:rust
@@ -207,7 +207,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -218,6 +218,8 @@ jobs:
           # Only main writes the cache. Otherwise 40 concurrent PRs race to
           # overwrite each other and nobody gets a hit.
           save-if: ${{ github.ref == 'refs/heads/main' }}
+          # ~/.cargo/bin holds only rustup; see the rust-test step for why it is not cached.
+          cache-bin: false
       - run: mise run lint:rust
 
   rust-test:
@@ -234,7 +236,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -267,7 +269,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
       # No rust-cache: cargo-deny reads Cargo.lock and never touches target/.
@@ -289,13 +291,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: miri
           save-if: ${{ github.ref == 'refs/heads/main' }}
+          # ~/.cargo/bin holds only rustup; see the rust-test step for why it is not cached.
+          cache-bin: false
       - run: mise run miri
 
   # ---------------------------------------------------------------------------
@@ -320,7 +324,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -330,6 +334,8 @@ jobs:
           # mise points CARGO_TARGET_DIR at.
           workspaces: fuzz -> ../target
           save-if: ${{ github.ref == 'refs/heads/main' }}
+          # ~/.cargo/bin holds only rustup; see the rust-test step for why it is not cached.
+          cache-bin: false
       - run: mise run fmt:check:fuzz
       - run: mise run lint:fuzz
       - run: mise run test:fuzz
@@ -360,7 +366,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
 
@@ -434,7 +440,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
 
@@ -472,7 +478,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
 
@@ -596,7 +602,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
 
@@ -712,7 +718,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
       - run: mise run version:check

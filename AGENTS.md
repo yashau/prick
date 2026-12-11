@@ -39,9 +39,21 @@ fails, narrow to the leaf rather than re-running the whole gate.
 is a superset of `ci.yml`, so a green run here is a green run there.
 
 A superset, not a mirror, and the difference is two tasks. `mise run ci` also runs `audit` and the
-full `build`; CI runs neither. `audit` is left out on purpose — advisories land without anyone
-pushing a commit, so a CI job would turn unrelated pull requests red on a day nobody changed
-anything. `build` is left out because `lint:rust` compiles every target already, and the only thing
+full `build`; CI runs neither.
+
+CI gates Rust advisories through `deny`. Its `[advisories]` section fails on any RustSec
+vulnerability in `Cargo.lock`, on a yanked crate, and on an unmaintained or unsound advisory against
+a direct dependency. The `rust-deny` job runs it on every pull request and push to main that changes
+the Rust tree, `Cargo.lock`, `deny.toml` or the shared CI and tool files (the `rust` paths filter).
+An advisory is published without anyone pushing a commit, so a new one turns every such pull request
+red until the lockfile is fixed, including pull requests that touch nothing it names. That is
+intended: a crate with a known vulnerability blocks merging until someone deals with it.
+
+`audit` stays local, and it reaches past `deny`: `audit:js` checks the pnpm tree, which `deny` does
+not read, and `audit:rust` (`cargo audit --deny warnings`) also fails on unmaintained, unsound and
+notice advisories against transitive crates.
+
+`build` is left out because `lint:rust` compiles every target already, and the only thing
 `build:rust` adds is `--release`, which the release workflow does on a tag.
 
 | Gate            | Covers                                                                                  | Narrow to                                                                                                                               |

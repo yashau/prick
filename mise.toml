@@ -57,35 +57,41 @@ pnpm = "12.21.0"
 
 # Stable does the work; the date-pinned nightly exists only to carry miri and
 # cargo-fuzz, which both need unstable compiler flags. Pinning the date keeps
-# their jobs from breaking on unrelated PRs when a rolling nightly regresses. `rust-src` is required by `cargo miri setup`.
+# their jobs from breaking on unrelated PRs when a rolling nightly regresses.
+# `rust-src` is required by `cargo miri setup`.
 rust = [
-  { version = "1.100.0", components = ["rustfmt", "clippy"] },
-  { version = "nightly-2026-09-29", components = ["miri", "rust-src"], profile = "minimal" },
+  { version = "1.100.1", components = ["rustfmt", "clippy"] },
+  { version = "nightly-2026-12-07", components = ["miri", "rust-src"], profile = "minimal" },
 ]
 
 # Dev tools use the `aqua:` backend: prebuilt, checksum-verified binaries with
 # real Windows support. `cargo:` would compile each of these from source on
 # every fresh Windows clone.
-"aqua:EmbarkStudios/cargo-deny" = "0.20.2"
+"aqua:EmbarkStudios/cargo-deny" = "0.22.3"
 "aqua:nextest-rs/nextest/cargo-nextest" = "0.9.152"
 "aqua:rustsec/rustsec/cargo-audit" = "0.23.0"
-"aqua:crate-ci/typos" = "1.52.2"
+"aqua:crate-ci/typos" = "1.53.0"
 "aqua:rhysd/actionlint" = "1.7.12"
-"aqua:zizmorcore/zizmor" = "1.32.0"
+# actionlint shellchecks every `run:` script, but only when it finds a
+# `shellcheck` on PATH; with none it skips the check without a word, and with
+# whatever the machine happens to carry it applies that version's rules. Pinned
+# so `lint:actions` checks the same scripts the same way on every machine.
+"aqua:koalaman/shellcheck" = "0.12.0"
+"aqua:zizmorcore/zizmor" = "1.33.1"
 "aqua:suzuki-shunsuke/pinact" = "5.0.2"
-"aqua:evilmartians/lefthook" = "2.2.2"
+"aqua:evilmartians/lefthook" = "2.3.2"
 
 # The GitHub CLI. Cutting a release needs only git — the tag push is the trigger
 # — but `cli:status`, `docs:status` and `cli:dry` all go through gh, so a
 # contributor without it cannot watch or rehearse a release. Pin it rather than
 # assume it.
-"aqua:cli/cli" = "2.104.0"
+"aqua:cli/cli" = "2.106.1"
 
 # cargo-auditable embeds the dependency list inside the binary so
 # `cargo audit bin ./prk` works on a shipped artefact with no side-car SBOM.
 # It has no aqua package; the cargo backend uses cargo-binstall by default, so
 # this still resolves to a prebuilt release binary rather than a source build.
-"cargo:cargo-auditable" = "0.7.7"
+"cargo:cargo-auditable" = "0.7.8"
 
 # cargo-fuzz drives the libFuzzer targets in fuzz/. No aqua package either, so
 # it comes the same way as cargo-auditable: a prebuilt release binary where the
@@ -381,7 +387,7 @@ wait_for = ["bootstrap:js"]
 description = "Machine-checked proof that prick-core is pure (no I/O, no unsafe)"
 # The pinned nightly is activated for this task only, so `cargo` stays stable
 # everywhere else.
-tools = { rust = "nightly-2026-09-29" }
+tools = { rust = "nightly-2026-12-07" }
 env = { MIRIFLAGS = "-Zmiri-strict-provenance" }
 run = "cargo miri nextest run --package prick-core"
 
@@ -397,7 +403,7 @@ run = "cargo miri nextest run --package prick-core"
 # layout and how to reproduce a crash.
 [tasks.fuzz]
 description = "Run every fuzz target for 60 seconds; fails on any crash, hang or broken property"
-tools = { rust = "nightly-2026-09-29" }
+tools = { rust = "nightly-2026-12-07" }
 run = "node scripts/fuzz.mjs"
 
 [tasks."fuzz:one"]
@@ -406,7 +412,7 @@ usage = '''
 arg "<target>" help="A file name in fuzz/fuzz_targets/, without .rs"
 flag "--seconds <seconds>" default="600" help="How long to run it"
 '''
-tools = { rust = "nightly-2026-09-29" }
+tools = { rust = "nightly-2026-12-07" }
 run = "node scripts/fuzz.mjs --seconds {{ usage.seconds }} {{ usage.target }}"
 
 # ---------------------------------------------------------------------------
