@@ -524,6 +524,25 @@ miniflare by way of a copy under `.svelte-kit/cloudflare/`, the directory it
 configures the proxy from; `vite.config.ts` refreshes the copy each time the dev
 server starts.
 
+### `vite preview`
+
+`pnpm --dir packages/app run preview` serves the Build Output in workerd, the
+way it deploys. It fills a binding from `.dev.vars` only when
+`cloudflare.config.ts` declares that binding as a secret, and the committed
+config declares none: the deployment's secrets live on the Worker, and a
+declared secret would make `cf deploy` refuse to deploy without it. So a local
+preview has no `MASTER_KEY` and answers every request with
+`SERVER_MISCONFIGURED` unless you add the declaration to `env` locally, and do
+not commit it:
+
+```ts title="packages/app/cloudflare.config.ts"
+MASTER_KEY: bindings.secret(),
+```
+
+`mise run demo` needs none of this. It runs the same Build Output through
+`vite preview` from a copy whose configuration declares the secrets its own
+`.dev.vars` supplies, and signs you in.
+
 No Cloudflare account is needed for local development.
 
 ## Next steps
