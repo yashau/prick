@@ -276,6 +276,10 @@ provenance = "github-attestations"
 version = "0.7.8"
 backend = "cargo:cargo-auditable"
 
+[[tools."cargo:cargo-fuzz"]]
+version = "0.13.2"
+backend = "cargo:cargo-fuzz"
+
 [[tools.node]]
 version = "26.15.0"
 backend = "core:node"

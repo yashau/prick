@@ -49,7 +49,14 @@ allow = [
   "MPL-2.0",
 ]
 confidence-threshold = 0.93
-exceptions = []
+exceptions = [
+  # libfuzzer-sys vendors and builds libFuzzer, which LLVM published under the
+  # University of Illinois/NCSA licence, a permissive BSD-style licence. It is a
+  # dependency of the fuzz crate alone (fuzz/, never published, never linked
+  # into prk), and only `mise run deny:fuzz` reads that tree, so the root
+  # workspace check never meets this entry.
+  { crate = "libfuzzer-sys", allow = ["NCSA"] },
+]
 
 [licenses.private]
 ignore = true

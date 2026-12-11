@@ -198,3 +198,31 @@ fn a_local_file_cannot_select_a_deployment_the_project_does_not_allow() {
     assert_eq!(allowed.project(), Some("api"));
     assert_eq!(allowed.env(), Some("staging"), "the local file overrides the committed one");
 }
+
+#[test]
+fn a_validated_url_is_stored_in_a_form_the_same_check_returns_unchanged() {
+    // Found by the `url` fuzz target. `http://\n/` was accepted with the host
+    // "\n" and stored as `http://\n`, which normalises to `http:`; a stored
+    // URL has to be one its own check accepts as written.
+    for malformed in [
+        "http://\n/",
+        "https://prick example.com",
+        "https://pri\tck.example.com",
+        "https://prick.example.com:443:443",
+        "https://prick.example.com:https",
+        "https://[::1]x",
+        // An unclosed bracket: normalising dropped `:80` from `[h::80` and
+        // stored the host `h:`.
+        "http://[h::80/",
+    ] {
+        assert!(
+            matches!(validate_url_shape(malformed), Err(UrlError::Malformed { .. })),
+            "{malformed:?}"
+        );
+    }
+    for given in ["https://prick.example.com/ /", "https://prick.example.com/base \n/"] {
+        let stored = validate_url(given).unwrap();
+        assert_eq!(normalize_url(&stored), stored, "{given:?}");
+        assert_eq!(validate_url(&stored).unwrap(), stored, "{given:?}");
+    }
+}

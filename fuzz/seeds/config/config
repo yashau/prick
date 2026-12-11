@@ -1,0 +1,9 @@
+version = 1
+default_profile = "default"
+
+[profiles.default]
+api_url = "https://prick.example.com"
+credential = "0123456789abcdef"
+instance = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+project = "api"
+env = "prod"

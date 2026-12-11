@@ -127,7 +127,8 @@ impl FromStr for OutputFormat {
 /// order is key order, so the same input always produces byte-identical output.
 /// That is what makes `prk secrets download | diff` meaningful.
 ///
-/// The result always ends with a newline.
+/// Every line of the result ends with a newline. An empty set is an empty
+/// document, except in `json`, where it is `{}`.
 ///
 /// Every key must pass [`keyname::validate`], in every format. The `env` and
 /// `shell` formats write a key unquoted -- it is part of the syntax the

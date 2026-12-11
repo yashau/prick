@@ -12,7 +12,8 @@ A self-hosted secrets manager on Cloudflare. Two halves in one repo:
 
 Plus, around them: `packages/shared` (zod schemas both halves validate against), `packages/mcp` and
 `packages/npm/prick` (published alongside the CLI), `packages/docs` (a **separate** Worker that
-renders the root `docs/` Markdown in place), and `action/` (the composite GitHub Action).
+renders the root `docs/` Markdown in place), `action/` (the composite GitHub Action), and `fuzz/`
+(libFuzzer targets for the parsers and formatters, a cargo workspace of its own).
 
 ## Setup
 
@@ -55,20 +56,30 @@ notice advisories against transitive crates.
 `build` is left out because `lint:rust` compiles every target already, and the only thing
 `build:rust` adds is `--release`, which the release workflow does on a tag.
 
-| Gate            | Covers                                                                                  | Narrow to                                                                                                                  |
-| --------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `bootstrap`     | Workspace dependencies + git hooks                                                      | `bootstrap:js`, `bootstrap:hooks`                                                                                          |
-| `fmt:check`     | Fails if anything is unformatted                                                        | `fmt:check:rust`, `fmt:check:js`                                                                                           |
-| `lint`          | clippy, Oxlint, svelte-check, astro check, actionlint, zizmor, pinact, typos, file size | `lint:rust`, `lint:js`, `lint:svelte`, `lint:docs`, `lint:actions`, `lint:zizmor`, `lint:pinact`, `lint:typos`, `lint:loc` |
-| `typecheck`     | TypeScript across the workspace                                                         | —                                                                                                                          |
-| `test`          | Rust, doc, Worker, script, action and MCP suites                                        | `test:rust`, `test:doc`, `test:js`, `test:scripts`, `test:action`, `test:mcp`                                              |
-| `openapi:check` | Fails if `docs/openapi.json` is stale                                                   | regenerate with `openapi`                                                                                                  |
-| `deny`          | Licences, bans, advisories, the git-source ban                                          | —                                                                                                                          |
-| `audit`         | Advisories against both dependency trees                                                | `audit:rust`, `audit:js`                                                                                                   |
-| `miri`          | The purity proof for `prick-core`                                                       | —                                                                                                                          |
-| `build`         | CLI, Worker bundle and MCP server                                                       | `build:rust`, `build:js`, `build:mcp`                                                                                      |
-| `e2e`           | Playwright; `e2e:install` fetches the browsers first                                    | `e2e:install`, `e2e:install:deps`                                                                                          |
-| `version:check` | Every manifest carries the same version                                                 | —                                                                                                                          |
+| Gate            | Covers                                                                                  | Narrow to                                                                                                                               |
+| --------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `bootstrap`     | Workspace dependencies + git hooks                                                      | `bootstrap:js`, `bootstrap:hooks`                                                                                                       |
+| `fmt:check`     | Fails if anything is unformatted                                                        | `fmt:check:rust`, `fmt:check:fuzz`, `fmt:check:js`                                                                                      |
+| `lint`          | clippy, Oxlint, svelte-check, astro check, actionlint, zizmor, pinact, typos, file size | `lint:rust`, `lint:fuzz`, `lint:js`, `lint:svelte`, `lint:docs`, `lint:actions`, `lint:zizmor`, `lint:pinact`, `lint:typos`, `lint:loc` |
+| `typecheck`     | TypeScript across the workspace                                                         | —                                                                                                                                       |
+| `test`          | Rust, doc, fuzz-reader, Worker, script, action and MCP suites                           | `test:rust`, `test:doc`, `test:fuzz`, `test:js`, `test:scripts`, `test:action`, `test:mcp`                                              |
+| `openapi:check` | Fails if `docs/openapi.json` is stale                                                   | regenerate with `openapi`                                                                                                               |
+| `deny`          | Licences, bans, advisories, the git-source ban                                          | `deny:rust`, `deny:fuzz`                                                                                                                |
+| `audit`         | Advisories against every dependency tree                                                | `audit:rust`, `audit:fuzz`, `audit:js`                                                                                                  |
+| `miri`          | The purity proof for `prick-core`                                                       | —                                                                                                                                       |
+| `fuzz`          | Every fuzz target for 60 seconds; fails on a crash, a hang or a broken property         | `fuzz:one <target> --seconds N`                                                                                                         |
+| `build`         | CLI, Worker bundle and MCP server                                                       | `build:rust`, `build:js`, `build:mcp`                                                                                                   |
+| `e2e`           | Playwright; `e2e:install` fetches the browsers first                                    | `e2e:install`, `e2e:install:deps`                                                                                                       |
+| `version:check` | Every manifest carries the same version                                                 | —                                                                                                                                       |
+
+`fuzz` runs on the date-pinned nightly that miri uses. Each target in `fuzz/fuzz_targets/` states
+the properties it checks in its header; most read prick's output back through a reference reader in
+`fuzz/src/lib.rs`, written from the consumer's grammar. `fuzz/seeds/<target>/` is committed and holds
+the starting inputs plus every input that once found a bug, so each run replays them;
+`fuzz/corpus/` is libFuzzer's working corpus and `fuzz/artifacts/` holds a crashing input, and both
+are git-ignored. A crash a target finds is a bug in the code under test: fix it there with a unit
+test, and add the input to the target's seeds. `fuzz/` is its own cargo workspace, so every Rust gate
+names it separately (`fmt:check:fuzz`, `lint:fuzz`, `test:fuzz`, `deny:fuzz`, `audit:fuzz`).
 
 `e2e:install` downloads browser binaries and nothing else. `e2e:install:deps` installs the system
 libraries Chromium links against; it needs root, and CI deliberately does not run it, because the
@@ -213,6 +224,7 @@ Breaking these fails the build, not review.
 | Which server a run targets, its checks     | `crates/prk/src/target.rs`                     |
 | Deployment instance id                     | `packages/app/src/lib/server/core/instance.ts` |
 | Process spawn, signals                     | `crates/prick-exec/`                           |
+| Fuzz targets and their reference readers   | `fuzz/`                                        |
 | CLI commands and rendering                 | `crates/prk/`                                  |
 | Domain logic, transport-agnostic           | `packages/app/src/lib/server/core/`            |
 | Crypto (envelope, AAD, keyring)            | `packages/app/src/lib/server/crypto/`          |

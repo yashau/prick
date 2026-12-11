@@ -47,7 +47,7 @@ LICENSE                 text eol=lf
 
 # --- MUST be CRLF ------------------------------------------------------------
 # cmd.exe's batch parser reads scripts byte-by-byte from a file offset. With
-# LF-only endings, `goto`/`call`/labels and multi-line blocks can be mis-parsed.
+# LF-only endings, `goto`/`call`/labels and multi-line blocks can be parsed wrongly.
 # This is not cosmetic; LF batch files genuinely misbehave.
 *.bat                   text eol=crlf
 *.cmd                   text eol=crlf
@@ -87,6 +87,9 @@ LICENSE                 text eol=lf
 *.p12                   binary
 *.sqlite                binary
 *.db                    binary
+# Fuzz inputs are bytes, not text: a seed holding `\r\n` exists to feed the
+# parser a CRLF line, and normalising it to LF would replace the input.
+fuzz/seeds/**           binary
 
 # --- Generated / lockfiles ---------------------------------------------------
 # `-diff` collapses them in `git diff`; `linguist-generated` collapses them in
