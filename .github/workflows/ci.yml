@@ -225,6 +225,14 @@ jobs:
         with:
           shared-key: test-${{ matrix.os }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
+          # Leave ~/.cargo/bin out of the cache: it holds rustup and its proxies,
+          # never a tool of ours. mise-action exports CARGO_HOME, so the next
+          # mise call runs rustup from ~/.cargo/bin instead of the image's. With
+          # this dir cached, that rustup is a binary restored from the cache, and
+          # macOS killed it at exec (SIGKILL in 16ms, run 48667316925). Without
+          # the cache, mise installs rustup into ~/.cargo/bin from the official
+          # installer on every run.
+          cache-bin: false
       - run: mise run test:rust
       # Doc tests are platform independent; running them three times buys
       # nothing but minutes.
