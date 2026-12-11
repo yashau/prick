@@ -238,6 +238,20 @@ Each crate carries its own integration tests under `crates/*/tests/`:
 | `prick-auth` | `login.rs` — the OAuth handshake                                  |
 | `prick-exec` | `launch.rs`, `unix_exec.rs`, `windows_batch.rs` — the launch path |
 
+### The previous server's answers
+
+`crates/prick-api/tests/old_server.rs` calls every op in `ops` (the list
+`contract.rs` uses) against a server that answers each route of a previous
+release's spec, and every op must succeed: on the answers that release's Worker
+actually gave, on answers built from its spec with only the required fields and
+every nullable field `null`, and on answers with every declared field. Each
+error envelope that Worker sent (401, 403, 404, 409, 412, 422, 500, 503) is then
+served on every route, and every op must report the server's own code and the
+kind its status means. The fixtures are per release under
+`crates/prick-api/tests/fixtures/responses/<app tag>/`: the tag's
+`docs/openapi.json` and `captured.json`, recorded by hand after an app release by
+running `e2e/capture-responses.ts` in a checkout of the tag.
+
 Unit tests live beside the code in `crates/prk/src/`, including the assertions
 that a client secret never survives `Debug` formatting and that `--help` cannot
 print an environment variable's value.

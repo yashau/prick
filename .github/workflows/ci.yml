@@ -269,9 +269,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # One rustup per job, the one mise keeps in ~/.cargo/bin. The macOS image
+      # ships Homebrew's instead, outside ~/.cargo: mise-action's install runs
+      # that one, but every later mise call sees the CARGO_HOME mise-action
+      # exports, switches to a rustup of its own and reinstalls both
+      # toolchains. Removing Homebrew's rustup and its state makes the first
+      # install set up mise's own, which every later call then reuses. The
+      # state goes first: brew warns about any it finds left behind.
+      - if: runner.os == 'macOS'
+        run: |
+          rm -rf ~/.rustup "$(brew --prefix)/etc/rustup"
+          brew uninstall rustup
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
+          # rustup-init refuses to set up beside any other cargo or rustc on
+          # PATH, and the restored shims directory holds both. Every step here
+          # goes through `mise run`, which needs no shims.
+          add_shims_to_path: false
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: test-${{ matrix.os }}

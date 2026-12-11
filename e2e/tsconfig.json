@@ -4,5 +4,10 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["node"]
   },
-  "include": ["tests/**/*.ts", "harness/**/*.test.ts", "playwright.config.ts"]
+  "include": [
+    "tests/**/*.ts",
+    "harness/**/*.test.ts",
+    "capture-responses.ts",
+    "playwright.config.ts"
+  ]
 }
