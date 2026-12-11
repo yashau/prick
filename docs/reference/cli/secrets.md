@@ -438,6 +438,11 @@ and `~`, `12:30` as a sexagesimal integer, `0755` as octal.
 `json` sorts its keys and is byte-deterministic, so
 `prk secrets download --format json | diff` is meaningful.
 
+Every key in the export must be a valid key name, in every format: `env` and
+`shell` write the key unquoted, as syntax. The server applies the same grammar to
+every write, so a key outside it ends the download with `NOT_A_PRICK_SERVER`
+(exit 7) and writes nothing.
+
 :::caution[One value can be unrepresentable in `env` format]
 The `env` format emits no `\uXXXX` escapes, because most `.env` consumers read
 them back as a literal backslash. A control character the five supported escapes
