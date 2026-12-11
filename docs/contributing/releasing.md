@@ -205,6 +205,14 @@ mise run app:set
 pnpm --dir packages/app exec wrangler deploy
 ```
 
+After the release, record what its Worker answers, so every later `prk` is
+tested against it: in a checkout of the new tag with `e2e/capture-responses.ts`
+copied in, run `PRICK_CAPTURE_OUT=<file> pnpm --dir e2e exec tsx capture-responses.ts`,
+then commit the file as
+`crates/prick-api/tests/fixtures/responses/<tag>/captured.json` beside a copy of
+the tag's `docs/openapi.json`. See
+[Testing](/contributing/testing#the-previous-servers-answers).
+
 Like `version:set`, the stamp is a working-tree change for the build. Never
 commit it. It is separate from `version:set` on purpose: `version:check` asserts
 every manifest carries the **CLI's** version, and the app line counts its own `N`.
