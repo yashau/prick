@@ -22,8 +22,8 @@ const accessHarness = await createAccessHarness();
  * `@cloudflare/vitest-pool-workers/config` + `defineWorkersConfig()` shape,
  * which no longer exists.
  *
- * `main` points at the Hono-only test entry rather than at the deployed
- * `.svelte-kit/cloudflare/_worker.js`, so the server suite never needs a
+ * `main` points at the Hono-only test entry rather than at the deployed entry
+ * the adapter writes into `.cloudflare/output`, so the server suite never needs a
  * SvelteKit build. The crypto and write-path tests are the ones that must stay
  * fast and always-green; making them wait on a UI build is how a suite stops
  * being run.

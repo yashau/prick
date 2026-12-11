@@ -178,7 +178,7 @@ export interface PrickErrorOptions {
   /**
    * An actionable next step, rendered by the CLI in miette's `help()` channel
    * and by the UI under the error message. "Set BOOTSTRAP_ADMINS in
-   * wrangler.jsonc and redeploy", not "check your configuration".
+   * cloudflare.config.ts and redeploy", not "check your configuration".
    */
   hint?: string;
   /**

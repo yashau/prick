@@ -45,7 +45,7 @@ export const actions: Actions = {
   /**
    * Run ONE page of the rekey.
    *
-   * Nothing schedules this. There is no cron trigger in `wrangler.jsonc`, so
+   * Nothing schedules this. There is no cron trigger in `cloudflare.config.ts`, so
    * this button is the only thing that moves rows that ordinary writes do not
    * touch, and an operator presses it until the count reaches zero. Saying so
    * in the UI rather than implying a background job is the difference between

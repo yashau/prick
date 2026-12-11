@@ -198,8 +198,8 @@ async function loadSnapshot(ctx: CoreContext): Promise<AuthorizationSnapshot> {
      * The alternative -- letting the var override the flag -- means an operator
      * who disables an identity gets no guarantee that it stopped working, which
      * makes the kill switch worthless exactly when it is being used in anger.
-     * Recovery from disabling your only bootstrap admin is a `wrangler d1
-     * execute`, which is available to the same person who can edit the var.
+     * Recovery from disabling your only bootstrap admin is a `cf d1 query`,
+     * which is available to the same person who can edit the var.
      */
     return {
       identityId: first.identityId,

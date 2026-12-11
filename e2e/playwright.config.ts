@@ -6,8 +6,8 @@ import { defineConfig, devices } from "@playwright/test";
  * ---------------------------------------------------------------------------
  * WHAT IT RUNS AGAINST
  * ---------------------------------------------------------------------------
- * `wrangler dev` -- the same `workerd` and the same miniflare-backed D1 that
- * `wrangler deploy` produces, with the SvelteKit half present. `global-setup.ts`
+ * `vite preview` -- the Build Output `cf deploy` uploads, run in `workerd` with
+ * a miniflare-backed D1, with the SvelteKit half present. `global-setup.ts`
  * builds it, makes a fresh database, migrates it, seeds it, and boots it; the
  * server is torn down when the run ends. There is no `webServer` block because
  * a `webServer` cannot do the parts that matter here: generate the Access

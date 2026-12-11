@@ -26,7 +26,7 @@ import { validate } from "../validate.js";
  * ---------------------------------------------------------------------------
  * NOTHING RUNS THE REKEY ON A SCHEDULE
  * ---------------------------------------------------------------------------
- * There is no cron trigger in `wrangler.jsonc`. A rotation advances only when
+ * There is no cron trigger in `cloudflare.config.ts`. A rotation advances only when
  * something calls `POST /admin/rekey`, page by page, until `remaining` is zero
  * -- the settings screen has a button, and that is the whole mechanism. Do not
  * describe it as a background sweep anywhere until one exists.

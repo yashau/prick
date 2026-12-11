@@ -337,7 +337,7 @@ describe("body presence is never consulted, because it is not one fact", () => {
 
   it("so is a nested one, on the routes the four e2e specs exercised", async () => {
     // `DELETE /grants/:id`, `/groups/:id` and `/groups/:id/members/:id` are the
-    // three the wrangler-dev log showed answering 415. A 404 here is fine and is
+    // three the e2e Worker log showed answering 415. A 404 here is fine and is
     // the point: it means the request reached the ROUTER rather than being
     // refused by the transport.
     for (const path of [

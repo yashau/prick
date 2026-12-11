@@ -1,7 +1,9 @@
 -- =============================================================================
 -- The end-to-end fixture, applied with
 --
---   wrangler d1 execute prick --local --file e2e/seed.sql
+--   cf d1 raw <database-id> --local --persist-to <state> --sql "<this file>"
+--
+-- (`applySeed` in e2e/harness/processes.ts)
 --
 -- BEFORE the Worker starts. Two writers on one SQLite file is a race with no
 -- upside: everything a spec needs after boot it can create through the API,

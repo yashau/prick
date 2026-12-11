@@ -66,7 +66,7 @@ blockExoticSubdeps: true
 #
 # Every entry below is a build tool, never a runtime dependency of the Worker.
 #   esbuild  bundler; its postinstall selects the platform binary.
-#   workerd  the Workers runtime used by miniflare in tests and `wrangler dev`.
+#   workerd  the Workers runtime miniflare runs in tests, `vite dev` and `vite preview`.
 # -----------------------------------------------------------------------------
 dangerouslyAllowAllBuilds: false
 strictDepBuilds: true
@@ -99,17 +99,18 @@ ignoredOptionalDependencies:
 # tools. Move the whole workspace at once when they support 7, rather than
 # splitting it across two compilers.
 #
-# @cloudflare/vitest-plugin pins its own miniflare, and so does wrangler. Keep
-# the catalog's wrangler on the release that pins the same miniflare as the
-# plugin release, so the Worker suite and `wrangler dev` run one miniflare
-# rather than two.
+# @cloudflare/vitest-plugin and @cloudflare/vite-plugin each pin an exact
+# miniflare, and cf depends on one too. Keep the three on releases that pin the
+# same miniflare, so the Worker suite, `vite preview` and `cf --local` run one
+# miniflare and read one on-disk state format.
 # -----------------------------------------------------------------------------
 catalog:
-  "@cloudflare/vitest-plugin": 1.10.4
+  "@cloudflare/vite-plugin": 2.0.0
+  "@cloudflare/vitest-plugin": 1.11.0
+  cf: 1.0.0
   typescript: 6.0.3
   vite: 8.4.1
   vitest: 5.1.2
-  wrangler: 4.171.1
 
 # -----------------------------------------------------------------------------
 # Advisories that upstream cannot hand us a release for.

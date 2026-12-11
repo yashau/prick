@@ -325,6 +325,7 @@ depends = [
   "test:scripts",
   "test:action",
   "test:mcp",
+  "test:harness",
 ]
 
 [tasks."test:rust"]
@@ -358,6 +359,13 @@ description = "node:test suites for scripts/*.mjs"
 # also keeps the body free of a glob.
 dir = "{{config_root}}/scripts"
 run = "node --test"
+
+[tasks."test:harness"]
+description = "node:test suite for the e2e harness's derived Worker configuration"
+# Through tsx, because the harness is TypeScript written for Playwright's
+# loader, with extensionless relative imports plain Node does not resolve.
+run = "pnpm --dir e2e run test:harness"
+wait_for = ["bootstrap:js"]
 
 [tasks."test:action"]
 description = "node:test suite for the composite GitHub Action"
@@ -677,7 +685,11 @@ run = "pnpm --dir packages/docs run build"
 wait_for = ["bootstrap:js", "typecheck", "lint:docs"]
 
 [tasks."docs:preview"]
-description = "Serve the built documentation site locally"
+description = "Build the documentation site and serve it as the deployed Worker does"
+# `cf build` runs `astro build` (the strict logger included) and writes the
+# assets-only Build Output with the Worker settings from cloudflare.config.ts;
+# `vite preview` serves it through the Workers assets runtime, so `_headers`,
+# the 404 page and trailing-slash handling are the deployed ones.
 run = "pnpm --dir packages/docs run preview"
 raw = true
 

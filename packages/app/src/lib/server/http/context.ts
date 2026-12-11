@@ -99,7 +99,7 @@ export const authenticate: MiddlewareHandler<ApiEnv> = async (c, next) => {
   };
 
   // The service-token API exists only when configured, and holds the secret in
-  // a closure. `env` is read structurally: the secret is not in `wrangler.jsonc`,
+  // a closure. `env` is read structurally: the secret is not in `cloudflare.config.ts`,
   // so the generated `Env` does not name it.
   const serviceTokenApi = accessServiceTokensFromConfig(
     config.cloudflare,

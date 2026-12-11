@@ -142,7 +142,7 @@ export function requireKeyring(ctx: CoreContext): Keyring {
  * Parsed, validated `vars`.
  *
  * Everything is read through this rather than off `env` directly, because
- * `wrangler types` gives `vars` string types and half of these are numbers or
+ * `cf workers types` gives `vars` string types and half of these are numbers or
  * booleans. Parsing once, at the edge, means no route ever compares a number to
  * the string "500".
  */
@@ -210,7 +210,7 @@ export const ROLE_RANK: Record<Role, number> = {
 /**
  * The `vars` this module reads, declared structurally.
  *
- * Not `Env`: `wrangler types` generates that from `wrangler.jsonc`, so it
+ * Not `Env`: `cf workers types` generates that from `cloudflare.config.ts`, so it
  * describes the deployed configuration exactly and describes a test harness's
  * partial one not at all. Structural typing lets both satisfy it.
  */
@@ -244,7 +244,7 @@ function numericVar(raw: string | undefined, name: string, fallback: number): nu
 
   if (!Number.isInteger(parsed) || parsed <= 0) {
     throw new PrickError("SERVER_MISCONFIGURED", `${name} must be a positive integer.`, {
-      hint: `Set ${name} in wrangler.jsonc to a positive integer, or remove it to use the default of ${String(fallback)}.`,
+      hint: `Set ${name} in cloudflare.config.ts to a positive integer, or remove it to use the default of ${String(fallback)}.`,
     });
   }
 
@@ -260,7 +260,7 @@ function booleanVar(raw: string | undefined, name: string, fallback: boolean): b
   if (normalised === "false") return false;
 
   throw new PrickError("SERVER_MISCONFIGURED", `${name} must be "true" or "false".`, {
-    hint: `${name} is a string var, so a JSON boolean in wrangler.jsonc arrives here as something else. Quote it.`,
+    hint: `${name} is a string var, so a JSON boolean in cloudflare.config.ts arrives here as something else. Quote it.`,
   });
 }
 
@@ -332,7 +332,7 @@ function cloudflareConfig(env: RuntimeConfigEnv): CloudflareConfig {
     return {
       state: "unconfigured",
       problem:
-        "CF_ACCOUNT_ID is set but the CF_API_TOKEN secret is not. Run `wrangler secret put CF_API_TOKEN`.",
+        "CF_ACCOUNT_ID is set but the CF_API_TOKEN secret is not. Run `cf workers secrets update CF_API_TOKEN`.",
     };
   }
   if (accountId === "") {

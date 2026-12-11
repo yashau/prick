@@ -9,15 +9,15 @@ export default defineConfig({
   // The public docs hostname. Used for canonical URLs, the sitemap and Open
   // Graph tags.
   //
-  // This MUST be the hostname that actually serves the site: the `routes` block
-  // in `wrangler.jsonc` puts the Worker on `docs.getprick.dev` as a custom
+  // This MUST be the hostname that actually serves the site: `domains`
+  // in `cloudflare.config.ts` puts the Worker on `docs.getprick.dev` as a custom
   // domain, and with workers.dev and preview URLs switched off there, that is
   // the only hostname which answers. Advertising a canonical URL on a hostname
   // that answers nothing tells every crawler the real page is a duplicate of one
   // that does not exist, and keeps the site out of the index entirely -- so this
   // is a correctness setting, not a cosmetic one.
   //
-  // Change it and the `routes` block in `wrangler.jsonc` in the same commit,
+  // Change it and `domains` in `cloudflare.config.ts` in the same commit,
   // never one without the other. scripts/docs.test.mjs asserts they agree.
   site: "https://docs.getprick.dev",
 
@@ -110,8 +110,8 @@ export default defineConfig({
       // its content up as entry `404` of the docs collection, which here would
       // mean a `docs/404.md`: a documentation page Starlight also renders at
       // `/404/`, colliding with the route. Without that entry the lookup logs a
-      // warning, and a warning fails this build. `wrangler.jsonc` points
-      // `not_found_handling` at the `/404.html` the page produces.
+      // warning, and a warning fails this build. `cloudflare.config.ts` points
+      // `notFoundHandling` at the `/404.html` the page produces.
       disable404Route: true,
     }),
   ],

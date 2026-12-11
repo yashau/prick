@@ -11,7 +11,7 @@ import { auditLog, grants, groupGrants, groupMembers, identities } from "../db/s
  *
  * `BOOTSTRAP_ADMINS` is a plain `vars` list of emails, evaluated LIVE on every
  * request rather than seeded once into the database. The honest justification:
- * the real root of trust is already "whoever can run `wrangler deploy`" -- that
+ * the real root of trust is already "whoever can run `cf deploy`" -- that
  * person can read `MASTER_KEY` and decrypt every value in the database
  * regardless of what any grant says. Anchoring bootstrap to the same authority
  * therefore adds no exposure, and unlike a one-time token there is no window
@@ -315,7 +315,7 @@ export async function assertAdminsConfigured(ctx: CoreContext): Promise<void> {
   if (!(await hasNoAdmins(ctx))) return;
 
   throw new PrickError("NO_ADMINS_CONFIGURED", "This installation has no administrator.", {
-    hint: "Set BOOTSTRAP_ADMINS in wrangler.jsonc to a comma-separated list of admin emails and redeploy. The first authenticated request from one of them creates a real, revocable grant.",
+    hint: "Set BOOTSTRAP_ADMINS in cloudflare.config.ts to a comma-separated list of admin emails and redeploy. The first authenticated request from one of them creates a real, revocable grant.",
   });
 }
 
@@ -361,6 +361,6 @@ export async function assertNotLastAdminAfter(
   if ((await countGlobalAdmins(ctx, exclusion)) > 0) return;
 
   throw new PrickError("LAST_ADMIN", "This is the last administrator of this installation.", {
-    hint: "Grant global admin to another identity first, or set BOOTSTRAP_ADMINS in wrangler.jsonc and redeploy.",
+    hint: "Grant global admin to another identity first, or set BOOTSTRAP_ADMINS in cloudflare.config.ts and redeploy.",
   });
 }

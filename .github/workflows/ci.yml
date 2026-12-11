@@ -537,46 +537,46 @@ jobs:
         timeout-minutes: 10
         run: mise run e2e:install
 
+      # The harness's own unit tests -- the derived Worker configuration and its
+      # deployment guard -- first, because a harness that stages the wrong
+      # Worker makes every spec after it meaningless.
+      - run: mise run test:harness
+
       - run: mise run e2e
 
       # ---------------------------------------------------------------------
       # When the suite fails, say why IN THE FAILING JOB.
       #
-      # The first time e2e ran to completion here, `wrangler dev` died about
-      # twenty tests in and every remaining spec failed with
-      # `net::ERR_CONNECTION_REFUSED` -- seventy identical failures, not one of
-      # which named the actual event. The only file that could have explained it
-      # is `wrangler dev`'s own log, and it was not collected: it lives in
-      # `e2e/.playwright/`, and the upload below takes `playwright-report/` and
-      # `test-results/`.
+      # If a preview server dies mid-run, every remaining spec fails with
+      # `net::ERR_CONNECTION_REFUSED` -- dozens of identical failures, none of
+      # which names the actual event. The file that explains it is the server's
+      # own log, and it lives in `e2e/.playwright/`, which the upload below would
+      # otherwise not take.
       #
       # Printing it here rather than only uploading it matters, because the
       # question "did the Worker die, and was it killed or did it stop" should
-      # be answerable from the job page, not from downloading a zip.
+      # be answerable from the job page, not from downloading a zip. The harness
+      # appends the exit code and signal to the log when a server exits.
       #
       # The dmesg grep is the other half: a SIGKILL with no exit code is the OOM
       # killer, and that is a different fix from a crash.
       #
-      # It was neither. `code=1 signal=null`, no OOM kill recorded, 8 GB free --
-      # `wrangler dev` exited on ONE failed proxied request, reporting it as
-      # `✘ [ERROR]` with an empty message. That bug is patched; see
-      # `pnpm-workspace.yaml`. This step stays because it is what made the answer
-      # readable from the job page, and the next death will be a different one.
-      #
-      # ON PUBLISHING THIS LOG, since `playwright.config.ts` turns screenshots
-      # off over exactly this concern: the e2e Worker holds no secret. Its
+      # ON PUBLISHING THESE LOGS, since `playwright.config.ts` turns screenshots
+      # off over exactly this concern: the e2e Workers hold no secret. Their
       # `MASTER_KEY` and every seeded value are committed constants in
-      # `e2e/harness/constants.ts` in a public repository, and `wrangler dev`
-      # logs request lines rather than bodies in any case. That is what makes
-      # this safe to print, and it stops being safe the moment the harness is
-      # pointed at a real key -- which is why the reasoning is written down here
-      # rather than left to be re-derived.
+      # `e2e/harness/constants.ts` in a public repository, and the preview
+      # server logs request lines rather than bodies in any case. That is what
+      # makes this safe to print, and it stops being safe the moment the harness
+      # is pointed at a real key -- which is why the reasoning is written down
+      # here rather than left to be re-derived.
       - name: Why e2e failed
         if: failure()
         run: |
-          echo "::group::wrangler dev log (last 200 lines)"
-          tail -n 200 e2e/.playwright/wrangler-dev.log 2>/dev/null || echo "no wrangler-dev.log"
-          echo "::endgroup::"
+          for log in e2e/.playwright/preview-primary.log e2e/.playwright/preview-cloudflare.log; do
+            echo "::group::${log} (last 200 lines)"
+            tail -n 200 "$log" 2>/dev/null || echo "no ${log}"
+            echo "::endgroup::"
+          done
           echo "::group::Kernel OOM kills"
           sudo dmesg 2>/dev/null | grep -iE "killed process|out of memory|oom-kill" || echo "none recorded"
           echo "::endgroup::"
@@ -591,7 +591,7 @@ jobs:
           path: |
             e2e/playwright-report/
             e2e/test-results/
-            e2e/.playwright/wrangler-dev.log
+            e2e/.playwright/preview-*.log
           retention-days: 7
           if-no-files-found: ignore
 
@@ -658,27 +658,29 @@ jobs:
       # settings are the difference between a self-hosted secrets manager and a
       # public one, and they need no credentials to check.
       # ---------------------------------------------------------------------
+      #
+      # This reads the source configuration, without a build or an install. The
+      # e2e harness checks the same two settings in the BUILT configuration --
+      # the one `cf deploy` uploads -- and refuses to start a Worker without them.
       - name: Worker is not publicly reachable
         run: |
           set -euo pipefail
-          config=""
-          for candidate in packages/app/wrangler.jsonc packages/app/wrangler.json packages/app/wrangler.toml; do
-            if [ -f "$candidate" ]; then config="$candidate"; break; fi
-          done
-          if [ -z "$config" ]; then
-            echo "::error::No wrangler configuration found under packages/app/."
+          config=packages/app/cloudflare.config.ts
+          if [ ! -f "$config" ]; then
+            echo "::error::${config} is missing."
             exit 1
           fi
 
           fail=0
-          for key in workers_dev preview_urls; do
-            if ! grep -Eq "\"?${key}\"?[[:space:]]*[:=][[:space:]]*false" "$config"; then
+          for key in workersDev previewUrls; do
+            # An uncommented `key: false,` line: a commented-out one does not count.
+            if ! grep -Eq "^[[:space:]]*${key}[[:space:]]*:[[:space:]]*false[[:space:]]*,?[[:space:]]*$" "$config"; then
               echo "::error file=${config}::${key} must be explicitly set to false. Leaving it unset exposes a hostname that Cloudflare Access does not protect, which bypasses authentication entirely."
               fail=1
             fi
           done
           [ "$fail" -eq 0 ]
-          echo "${config}: workers_dev and preview_urls are both false."
+          echo "${config}: workersDev and previewUrls are both false."
 
       # ---------------------------------------------------------------------
       # No secret value may be returned from a SvelteKit server load.

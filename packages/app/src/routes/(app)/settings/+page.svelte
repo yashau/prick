@@ -255,7 +255,7 @@
       <!--
         THE OPERATOR DRIVES THIS, AND THE SCREEN SAYS SO.
 
-        Nothing in wrangler.jsonc triggers it. An operator told that a
+        Nothing in cloudflare.config.ts triggers it. An operator told that a
         background job is working through it would wait for a count that never
         moves, and the thing they are waiting to do safely is delete a key.
 
