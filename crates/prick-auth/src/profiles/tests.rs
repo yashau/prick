@@ -284,3 +284,78 @@ fn a_project_file_cannot_carry_a_url() {
     assert!(err.to_string().contains("url"), "{err}");
     assert!(parse_project_file("api_url = \"x\"\n", Path::new(".prick.toml")).is_err());
 }
+
+/// Server URLs prk 2026.1119.0 stored in `config.toml` that the check on a
+/// typed URL now refuses, each as that release wrote it for a URL typed into
+/// `prk profile add` or `prk login`: a typed `:` or `:/` ended in an empty
+/// port, and a tab or space inside the host was kept.
+const STORED_BY_2026_1119: [&str; 10] = [
+    "https://prick.example.com:",
+    "https://prick.example.com:x",
+    "https://prick.example.com:8443x",
+    "https://pri\\tck.example.com",
+    "https://prick\\t.example.com:8443",
+    "https://prick example.com",
+    "https://[::1",
+    "https://[::1]x",
+    "http://[::1]:",
+    "http://localhost:",
+];
+
+#[test]
+fn a_config_written_by_the_previous_release_loads_with_every_url_it_stored() {
+    // One profile holding such a URL made the whole file fail to load: every
+    // other profile with it, and `prk profile remove` too.
+    for stored in STORED_BY_2026_1119 {
+        let dir = tempfile::tempdir().unwrap();
+        let text = format!(
+            "version = 1\ndefault_profile = \"first\"\n\n\
+             [profiles.first]\napi_url = \"{stored}\"\ncredential = \"credentials.json\"\n\n\
+             [profiles.second]\napi_url = \"{stored}\"\ncredential = \"0000000000000002\"\n\n\
+             [profiles.good]\napi_url = \"https://good.example\"\ncredential = \"0000000000000003\"\n"
+        );
+        std::fs::write(dir.path().join(CONFIG_FILE_NAME), &text).unwrap();
+        let before = snapshot(dir.path());
+
+        let loaded = ProfileStore::in_dir(dir.path())
+            .load()
+            .unwrap_or_else(|err| panic!("{stored:?}: {err}"));
+
+        // Kept exactly as stored, so every request goes where it went before.
+        let unescaped = stored.replace("\\t", "\t");
+        assert_eq!(loaded.config.profiles["first"].api_url, unescaped, "{stored:?}");
+        assert_eq!(loaded.config.profiles["second"].api_url, unescaped, "{stored:?}");
+        assert_eq!(loaded.config.profiles["good"].api_url, "https://good.example");
+        assert_eq!(snapshot(dir.path()), before, "reading {stored:?} changed the directory");
+    }
+}
+
+#[test]
+fn a_stored_url_the_previous_release_refused_is_still_refused() {
+    for (stored, credential) in [
+        ("http://prick.example.com", "0000000000000002"),
+        ("http://prick.example.com:", "0000000000000002"),
+        ("https://user@prick.example.com", "0000000000000002"),
+        ("https://user@prick.example.com", "credentials.json"),
+        ("prick.example.com", "credentials.json"),
+        ("ftp://prick.example.com", "credentials.json"),
+        ("https://", "credentials.json"),
+        ("https://:443", "0000000000000002"),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join(CONFIG_FILE_NAME),
+            format!(
+                "version = 1\n[profiles.a]\napi_url = \"{stored}\"\ncredential = \"{credential}\"\n"
+            ),
+        )
+        .unwrap();
+        assert!(
+            matches!(
+                ProfileStore::in_dir(dir.path()).load(),
+                Err(ProfileStoreError::Invalid { .. })
+            ),
+            "{stored:?} with {credential}"
+        );
+    }
+}
