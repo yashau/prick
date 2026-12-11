@@ -75,14 +75,16 @@ allowBuilds:
   workerd: true
 
 # -----------------------------------------------------------------------------
-# The eight per-platform CLI packages are optionalDependencies of the published
-# parent `@yashau/prick`. They are BUILT AT RELEASE TIME into dist/npm/ and do
-# not exist on the registry during development, so pnpm must not try to resolve
-# them here. End users installing from npm are unaffected -- this setting is
-# local to this workspace.
+# Agent skills are off. A dependency can ship `skills/*/SKILL.md`, instructions
+# an AI coding agent follows in every session, and pnpm links approved ones
+# into `.claude/skills` and the other agent directories of the repository. A
+# dependency does not get to install instructions for whoever works here, for
+# the same reason it does not get to run a build script: what reaches the
+# repository is a deliberate, reviewed act. The empty list also stops pnpm
+# offering skills for approval on every install.
 # -----------------------------------------------------------------------------
-ignoredOptionalDependencies:
-  - "@yashau/prick-*"
+skills:
+  dirs: []
 
 # -----------------------------------------------------------------------------
 # One version of the toolchain, workspace-wide.
@@ -159,3 +161,22 @@ overrides:
   # graph is held on one stable release of the pair.
   "@emnapi/core": "1.11.3"
   "@emnapi/runtime": "1.11.3"
+
+  # Not an advisory: a peer range held open. bits-ui 2.24.0 and the
+  # svelte-toolbelt 0.10 it depends on ask for `runed ^0.35.1` (so do the latest
+  # releases of both), and runed below 0.38.0 declares an `@sveltejs/kit
+  # ^2.21.0` peer that the app's SvelteKit 3 does not meet. 0.38.0 moves that
+  # peer to `^3.0.0`; its one breaking change is in `runed/kit`, and both
+  # packages import only the `runed` root. Scoped to those two parents, so
+  # mode-watcher's older runed copies keep their own resolution. Delete these
+  # once bits-ui and svelte-toolbelt depend on runed 0.38 or later.
+  "bits-ui>runed": "0.38.0"
+  "svelte-toolbelt@^0.10.0>runed": "0.38.0"
+
+  # Not an advisory: the eight per-platform CLI packages are optionalDependencies
+  # of the published parent `@yashau/prick`. They are BUILT AT RELEASE TIME into
+  # dist/npm/ and do not exist on the registry during development, so pnpm
+  # drops them from the graph here. `:optional` limits the removal to
+  # optionalDependencies. End users installing from npm are unaffected -- this
+  # override is local to this workspace.
+  "@yashau/prick-*:optional": "-"
