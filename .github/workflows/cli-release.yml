@@ -68,9 +68,9 @@ env:
   # pin, and the three move together.
   #
   # NOT the newest release, deliberately -- see the longer note in ci.yml.
-  # 2026.11.8 is the newest that has cleared the 72-hour cooldown
+  # 2026.12.5 is the newest that has cleared the 72-hour cooldown
   # `pnpm-workspace.yaml` applies to every npm dependency.
-  PINNED_MISE_VERSION: "2026.11.8"
+  PINNED_MISE_VERSION: "2026.12.5"
 
   CARGO_INCREMENTAL: "0"
   CARGO_TERM_COLOR: always
@@ -113,7 +113,7 @@ jobs:
           fetch-tags: true
           persist-credentials: false
 
-      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
           # Caching is off in BOTH directions. This workflow is reachable only
@@ -156,7 +156,11 @@ jobs:
             # The tag is the only input, so it is validated rather than trusted.
             # `version.mjs set` would reject a bad one later; failing here says
             # why, before six build legs have run.
-            if ! printf '%s' "$version" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
+            # Matched against the whole string in bash itself: piping into `grep -q`
+            # under pipefail can fail the pipeline when grep exits before printf has
+            # written, and grep would accept a value that is valid on one line only.
+            calver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+            if ! [[ "$version" =~ $calver ]]; then
               echo "::error::${REF_NAME} is not a CalVer release tag (expected vYYYY.MMDD.N with no leading zeros)."
               exit 1
             fi
@@ -236,7 +240,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
           # Caching is off in BOTH directions. This workflow is reachable only
@@ -350,7 +354,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
           # Caching is off in BOTH directions. This workflow is reachable only
@@ -515,7 +519,7 @@ jobs:
       # complements this for the Rust binaries; it does not replace it, because
       # nothing in a stripped ELF describes the pnpm dependency tree.
       - name: Generate SBOM
-        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           path: .
           format: spdx-json
@@ -618,7 +622,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
           # Caching is off in BOTH directions. This workflow is reachable only
@@ -1059,7 +1063,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
           # Caching is off in BOTH directions, for the reason given on every
@@ -1306,7 +1310,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
           # Caching is off in BOTH directions, for the reason given on every
@@ -1368,7 +1372,7 @@ jobs:
       - name: Mint an installation token
         id: app-token
         if: github.event_name == 'push' && env.DIST_APP_ID != ''
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.DIST_APP_ID }}
           private-key: ${{ secrets.DIST_APP_PRIVATE_KEY }}
