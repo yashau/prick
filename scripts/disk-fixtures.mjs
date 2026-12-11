@@ -32,7 +32,15 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -182,8 +190,11 @@ async function startStub({ port, instance }) {
         headers,
       );
     })().catch((error) => {
-      response.writeHead(500);
-      response.end(String(error));
+      // The failure goes to this terminal, never into the response: the
+      // response is read by the binary under test, and the text is not its.
+      process.stderr.write(`disk-fixtures: stub ${request.method} ${request.url}: ${error}\n`);
+      response.writeHead(500, { 'content-type': 'text/plain' });
+      response.end('fixture stub failed\n');
     });
   });
   server.listen(port, '127.0.0.1');
@@ -297,11 +308,33 @@ export async function main(argv) {
     throw new Error(`${prk} reports "${version}", not prk ${release.slice(1)}`);
   }
 
-  const scratch = join(process.env.TMPDIR || tmpdir(), `prick-disk-fixtures-${release}`);
-  rmSync(scratch, { recursive: true, force: true });
-  mkdirSync(scratch, { recursive: true });
   rmSync(join(FIXTURES, release), { recursive: true, force: true });
+  await withScratch((scratch) => recordAll(prk, release, scratch));
+}
 
+/**
+ * Runs `work` in a new private directory under the temporary directory
+ * (`$TMPDIR` where set), removed afterwards whatever happens.
+ *
+ * `mkdtemp` names it at random and creates it owner-only, so nothing else on
+ * the machine can predict the path, place a file there first, or read the
+ * sessions the binary writes into it.
+ *
+ * @template T
+ * @param {(dir: string) => Promise<T>} work
+ * @returns {Promise<T>}
+ */
+export async function withScratch(work) {
+  const dir = mkdtempSync(join(tmpdir(), 'prick-fixtures-'));
+  try {
+    return await work(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** Every case, recorded into `scratch` and copied out to the fixture tree. */
+async function recordAll(prk, release, scratch) {
   const primary = await startStub(SERVERS.primary);
   const secondary = await startStub(SERVERS.secondary);
   try {
@@ -386,7 +419,6 @@ export async function main(argv) {
   } finally {
     await primary.close();
     await secondary.close();
-    rmSync(scratch, { recursive: true, force: true });
   }
 }
 
