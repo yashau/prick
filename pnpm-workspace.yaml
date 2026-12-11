@@ -75,6 +75,18 @@ allowBuilds:
   workerd: true
 
 # -----------------------------------------------------------------------------
+# Agent skills are off. A dependency can ship `skills/*/SKILL.md`, instructions
+# an AI coding agent follows in every session, and pnpm links approved ones
+# into `.claude/skills` and the other agent directories of the repository. A
+# dependency does not get to install instructions for whoever works here, for
+# the same reason it does not get to run a build script: what reaches the
+# repository is a deliberate, reviewed act. The empty list also stops pnpm
+# offering skills for approval on every install.
+# -----------------------------------------------------------------------------
+skills:
+  dirs: []
+
+# -----------------------------------------------------------------------------
 # One version of the toolchain, workspace-wide.
 #
 # Referenced from package.json as `"typescript": "catalog:"`. Two packages
