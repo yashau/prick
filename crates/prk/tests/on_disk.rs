@@ -123,7 +123,7 @@ fn stage(case: &Path) -> Staged {
 /// needs to start, and a home of its own.
 ///
 /// Not the rest: under a git hook (`test:rust` runs in pre-push) the
-/// environment carries GIT_DIR, and a `git init` -- ours, or the `git
+/// environment carries `GIT_DIR`, and a `git init` -- ours, or the `git
 /// check-ignore` prk runs -- would act on the repository being pushed. A
 /// `git init <dir>` there re-initialises it and sets `core.bare = true` in
 /// its config. Windows also needs `SystemRoot` to start most programs.
