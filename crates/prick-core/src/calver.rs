@@ -504,14 +504,18 @@ mod tests {
 
     #[test]
     fn a_year_below_1000_is_refused_in_both_forms() {
-        // Found by the `calver` fuzz target. The storage form writes the year
+        // Found by fuzzing `CalVer::parse`. The storage form writes the year
         // without padding, so `0727.202.7` was accepted and then written back
         // as `727.202.7`, which this parser refuses -- a serialised CalVer
         // that could not be deserialised.
-        assert_eq!(CalVer::parse("0727.202.7"), Err(YEAR_SHAPE));
-        assert_eq!(CalVer::parse_human("0727.02.02.7"), Err(YEAR_SHAPE));
-        assert_eq!(CalVer::new(727, 2, 2, 7), Err(YEAR_SHAPE));
-        assert_eq!(CalVer::new(999, 12, 31, 0), Err(YEAR_SHAPE));
+        let refused = ParseCalVerError::NotANumber {
+            component: "YYYY",
+            expected: "4 digits with no leading zero",
+        };
+        assert_eq!(CalVer::parse("0727.202.7"), Err(refused.clone()));
+        assert_eq!(CalVer::parse_human("0727.02.02.7"), Err(refused.clone()));
+        assert_eq!(CalVer::new(727, 2, 2, 7), Err(refused.clone()));
+        assert_eq!(CalVer::new(999, 12, 31, 0), Err(refused));
         assert!(CalVer::new(1000, 1, 1, 0).is_ok());
     }
 

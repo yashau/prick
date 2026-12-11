@@ -226,9 +226,9 @@ mod tests {
 
     #[test]
     fn overlapping_occurrences_of_one_secret_leave_no_fragment() {
-        // Found by the `redact` fuzz target. A left-to-right replace consumes
-        // the first `==` of `===` and never sees the second, which overlaps
-        // it, so one `=` of secret material survived.
+        // Found by fuzzing `redact`. A left-to-right replace consumes the first
+        // `==` of `===` and never sees the second, which overlaps it, so one
+        // `=` of secret material survived.
         assert_eq!(redact("+++===", &["=="]), "+++[redacted]");
         assert_eq!(redact("xababay", &["aba"]), "x[redacted]y");
     }
