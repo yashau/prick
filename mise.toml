@@ -80,6 +80,10 @@ rust = [
 "aqua:zizmorcore/zizmor" = "1.33.1"
 "aqua:suzuki-shunsuke/pinact" = "5.0.2"
 "aqua:evilmartians/lefthook" = "2.3.2"
+# Breaking-change diff between two OpenAPI documents, for `openapi:compat`. No
+# aqua package; the github backend takes the release asset, and mise.lock
+# records its checksum per platform.
+"github:oasdiff/oasdiff" = "1.42.0"
 
 # The GitHub CLI. Cutting a release needs only git — the tag push is the trigger
 # — but `cli:status`, `docs:status` and `cli:dry` all go through gh, so a
@@ -292,6 +296,14 @@ description = "Fail if docs/openapi.json is stale"
 # stale document fails with one obvious message rather than inside a suite.
 run = "node scripts/openapi.mjs check"
 wait_for = ["bootstrap:js"]
+
+[tasks."openapi:compat"]
+description = "Fail if the API breaks a client of the latest app-v release (oasdiff, and the error codes)"
+# Against the release's own docs/openapi.json and errors.ts, read with
+# `git show`; a shallow clone fetches the app-v tags first. See the header of
+# scripts/api-compat.mjs for what counts as breaking.
+run = "node scripts/api-compat.mjs"
+wait_for = ["openapi:check"]
 
 [tasks."fixtures:disk"]
 description = "Record what a released prk writes to disk as test fixtures (by hand, once per release)"
@@ -745,6 +757,7 @@ depends = [
   "typecheck",
   "test",
   "openapi:check",
+  "openapi:compat",
   "deny",
   "audit",
   "miri",

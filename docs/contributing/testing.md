@@ -40,6 +40,30 @@ deep-compares the committed document against what the router actually serves. Th
 task exists separately so a stale document fails with one obvious message rather
 than inside a suite.
 
+## The API keeps the previous release's clients working
+
+```bash
+mise run openapi:compat  # fail on a change that breaks a client of the last app-v release
+```
+
+A user's `prk` is often older than the server it talks to, so the server keeps
+every promise the previous release made. `openapi:compat` compares this checkout
+with the latest `app-v*` tag, read with `git show`, so a release moves the
+baseline with no edit:
+
+- `docs/openapi.json` through `oasdiff breaking --fail-on WARN`: a removed route,
+  method or response field, a request field that became required, a narrowed
+  type or enum, a removed success status. Warnings fail as well, because "an
+  optional response field was removed" breaks a client that reads it.
+- The error codes in `ERROR_STATUS` (`packages/app/src/lib/server/core/errors.ts`),
+  which the spec leaves as a plain string. `prk --json` passes the code through
+  as `server_code`, and a client takes its exit code and its retry decision from
+  the status the code is sent with. Every code of the previous release must
+  still exist with the same status; adding one is fine.
+
+The fix for a failure is to keep the old shape alongside the new one until no
+supported client needs it, the same way a migration is additive.
+
 ## The Worker suite
 
 Vitest runs the **real Hono app against a real D1** inside miniflare, offline.
