@@ -10,7 +10,7 @@
 //! | [`models`] | Typed request and response bodies |
 //! | [`ops`] | One typed function per route, and the request shapes they send |
 //! | [`response`] | Reading a response in the order that produces a useful error |
-//! | [`tls`] | rustls with ring, and the platform trust store |
+//! | [`tls`] | rustls with aws-lc-rs, and the platform trust store |
 //! | [`client`] | The transport itself |
 //!
 //! # Where a route lives

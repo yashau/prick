@@ -43,15 +43,16 @@ thiserror = "2"
 # prick-core` is what enforces that: miri cannot execute a syscall, so the
 # moment one of these reaches that crate its suite stops passing.
 
-# TLS is rustls + ring, everywhere, always. default-features = false is
-# load-bearing twice over: it keeps reqwest off `native-tls` (and therefore off
-# `openssl-sys`, whose aarch64-musl cross build is the worst part of Rust
-# release engineering), and it keeps rustls off `aws-lc-rs`, whose cmake/C
-# build would put a compiler toolchain on the critical path for every target.
+# TLS is rustls + aws-lc-rs, everywhere, always. aws-lc-rs implements ML-KEM,
+# so every handshake offers the hybrid X25519MLKEM768 key exchange first. It
+# builds AWS-LC from C source with each target's own C compiler and links it
+# statically; the release workflow provides that compiler on every target.
 #
-# `rustls-no-provider`, NOT `rustls`: since reqwest 0.13 the plain `rustls`
-# feature turns on aws-lc-rs. The provider is ring, installed and configured by
-# prick-api's `tls::client_config` and handed over with
+# reqwest's default-features = false keeps it off `native-tls` and therefore
+# off `openssl-sys` and a dynamically linked libssl.
+#
+# `rustls-no-provider`, NOT `rustls`: the provider is aws-lc-rs, installed and
+# configured by prick-api's `tls::client_config` and handed over with
 # `use_preconfigured_tls`, so reqwest never chooses one of its own.
 reqwest = { version = "0.13", default-features = false, features = [
   "rustls-no-provider",
@@ -63,7 +64,7 @@ reqwest = { version = "0.13", default-features = false, features = [
   "system-proxy",
 ] }
 rustls = { version = "0.23", default-features = false, features = [
-  "ring",
+  "aws_lc_rs",
   "std",
   "tls12",
   "logging",
