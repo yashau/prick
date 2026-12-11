@@ -1,0 +1,642 @@
+{
+  "instance": "6ed7b54d9215b63f7bb50c143770a744",
+  "routes": {
+    "GET /api/v1/health": {
+      "status": 200,
+      "body": {
+        "service": "prick",
+        "status": "ok",
+        "version": "0.0.0-dev"
+      }
+    },
+    "GET /api/v1/whoami": {
+      "status": 200,
+      "body": {
+        "kind": "user",
+        "subject": "admin@example.com",
+        "identityId": "0199e2e0-0000-7000-8000-000000000021",
+        "role": "admin",
+        "bootstrap": false,
+        "displayName": "E2E Administrator",
+        "instance": "6ed7b54d9215b63f7bb50c143770a744"
+      }
+    },
+    "GET /api/v1/capabilities": {
+      "status": 200,
+      "body": {
+        "api": 1,
+        "version": "0.0.0-dev",
+        "instance": "6ed7b54d9215b63f7bb50c143770a744",
+        "limits": {
+          "secretMaxBytes": 65536,
+          "envMaxSecrets": 500,
+          "bodyMaxBytes": 1048576
+        },
+        "features": {
+          "serviceTokens": {
+            "state": "unavailable",
+            "allowed": false,
+            "reason": "unconfigured",
+            "hint": "Set the CF_API_TOKEN secret and the CF_ACCOUNT_ID var on the Worker to manage service tokens from prick."
+          }
+        }
+      }
+    },
+    "POST /api/v1/projects": {
+      "status": 201,
+      "body": {
+        "id": "01a26656-f243-7002-b002-bc30da012164",
+        "slug": "capture",
+        "name": "Capture",
+        "description": "recorded responses",
+        "environmentCount": 0,
+        "updatedAt": 1797013303875
+      }
+    },
+    "GET /api/v1/projects": {
+      "status": 200,
+      "body": [
+        {
+          "id": "0199e2e0-0000-7000-8000-000000000001",
+          "slug": "atlas",
+          "name": "Atlas",
+          "description": "The shared read-only fixture. Specs that mutate create their own project.",
+          "environmentCount": 3,
+          "updatedAt": 1786000000000
+        },
+        {
+          "id": "01a26656-f243-7002-b002-bc30da012164",
+          "slug": "capture",
+          "name": "Capture",
+          "description": "recorded responses",
+          "environmentCount": 0,
+          "updatedAt": 1797013303875
+        },
+        {
+          "id": "0199e2e0-0000-7000-8000-000000000002",
+          "slug": "ledger",
+          "name": "Ledger",
+          "description": "Exists so that a project-scoped grant on atlas can be shown NOT to reach it.",
+          "environmentCount": 1,
+          "updatedAt": 1786000000000
+        }
+      ]
+    },
+    "GET /api/v1/projects/{project}": {
+      "status": 200,
+      "body": {
+        "id": "01a26656-f243-7002-b002-bc30da012164",
+        "slug": "capture",
+        "name": "Capture",
+        "description": "recorded responses",
+        "environmentCount": 0,
+        "updatedAt": 1797013303875
+      }
+    },
+    "PATCH /api/v1/projects/{project}": {
+      "status": 200,
+      "body": {
+        "id": "01a26656-f243-7002-b002-bc30da012164",
+        "slug": "capture",
+        "name": "Capture",
+        "description": "recorded",
+        "environmentCount": 0,
+        "updatedAt": 1797013303950
+      }
+    },
+    "POST /api/v1/projects/{project}/environments": {
+      "status": 201,
+      "body": {
+        "id": "01a26656-f2aa-7002-9020-88f6da96a522",
+        "projectId": "01a26656-f243-7002-b002-bc30da012164",
+        "slug": "production",
+        "name": "Production",
+        "description": "recorded",
+        "rev": 0,
+        "secretCount": 0,
+        "updatedAt": 1797013303978
+      }
+    },
+    "GET /api/v1/projects/{project}/environments": {
+      "status": 200,
+      "body": [
+        {
+          "id": "01a26656-f2aa-7002-9020-88f6da96a522",
+          "projectId": "01a26656-f243-7002-b002-bc30da012164",
+          "slug": "production",
+          "name": "Production",
+          "description": "recorded",
+          "rev": 0,
+          "updatedAt": 1797013303978,
+          "secretCount": 0
+        }
+      ]
+    },
+    "GET /api/v1/projects/{project}/environments/{env}": {
+      "status": 200,
+      "body": {
+        "id": "01a26656-f2aa-7002-9020-88f6da96a522",
+        "projectId": "01a26656-f243-7002-b002-bc30da012164",
+        "slug": "production",
+        "name": "Production",
+        "description": "recorded",
+        "rev": 0,
+        "secretCount": 0,
+        "updatedAt": 1797013303978
+      }
+    },
+    "POST /api/v1/projects/{project}/environments/{env}/secrets:batch": {
+      "status": 200,
+      "body": {
+        "rev": 1,
+        "added": ["DATABASE_URL", "API_TOKEN"],
+        "changed": [],
+        "removed": []
+      }
+    },
+    "POST /api/v1/projects/{project}/environments/{env}/secrets:import": {
+      "status": 200,
+      "body": {
+        "added": [],
+        "changed": ["API_TOKEN"],
+        "removed": [],
+        "applied": true,
+        "warnings": []
+      }
+    },
+    "GET /api/v1/projects/{project}/environments/{env}/secrets": {
+      "status": 200,
+      "body": [
+        {
+          "key": "API_TOKEN",
+          "description": null,
+          "version": 2,
+          "updatedAt": 1797013304076,
+          "updatedBy": "admin@example.com",
+          "kid": "8d15f19c0bca43b9",
+          "unreadable": false
+        },
+        {
+          "key": "DATABASE_URL",
+          "description": "recorded",
+          "version": 1,
+          "updatedAt": 1797013304047,
+          "updatedBy": "admin@example.com",
+          "kid": "8d15f19c0bca43b9",
+          "unreadable": false
+        }
+      ]
+    },
+    "GET /api/v1/projects/{project}/environments/{env}/secrets/{key}": {
+      "status": 200,
+      "body": {
+        "key": "API_TOKEN",
+        "value": "capture-rotated"
+      }
+    },
+    "GET /api/v1/projects/{project}/environments/{env}/secrets:export": {
+      "status": 200,
+      "body": {
+        "API_TOKEN": "capture-rotated",
+        "DATABASE_URL": "postgres://capture"
+      }
+    },
+    "GET /api/v1/projects/{project}/environments/{env}/secrets/{key}/versions": {
+      "status": 200,
+      "body": [
+        {
+          "version": 2,
+          "op": "set",
+          "createdAt": 1797013304076,
+          "createdBy": "admin@example.com",
+          "kid": "8d15f19c0bca43b9",
+          "deleted": false
+        },
+        {
+          "version": 1,
+          "op": "set",
+          "createdAt": 1797013304047,
+          "createdBy": "admin@example.com",
+          "kid": "8d15f19c0bca43b9",
+          "deleted": false
+        }
+      ]
+    },
+    "POST /api/v1/projects/{project}/environments/{env}/secrets:rollback": {
+      "status": 200,
+      "body": {
+        "rev": 3,
+        "version": 3
+      }
+    },
+    "GET /api/v1/identities": {
+      "status": 200,
+      "body": [
+        {
+          "id": "0199e2e0-0000-7000-8000-000000000024",
+          "kind": "service",
+          "subject": "1f0c2b8a4d6e9350f7a1c3b5d8e02f46.access",
+          "displayName": "E2E deploy (CI)",
+          "disabled": false,
+          "lastSeenAt": 1797013303680
+        },
+        {
+          "id": "0199e2e0-0000-7000-8000-000000000021",
+          "kind": "user",
+          "subject": "admin@example.com",
+          "displayName": "E2E Administrator",
+          "disabled": false,
+          "lastSeenAt": 1797013304244
+        },
+        {
+          "id": "0199e2e0-0000-7000-8000-000000000023",
+          "kind": "user",
+          "subject": "reader@example.com",
+          "displayName": "E2E Reader",
+          "disabled": false,
+          "lastSeenAt": 1797013303659
+        },
+        {
+          "id": "0199e2e0-0000-7000-8000-000000000022",
+          "kind": "user",
+          "subject": "writer@example.com",
+          "displayName": "E2E Writer",
+          "disabled": false,
+          "lastSeenAt": 1797013303638
+        }
+      ]
+    },
+    "PATCH /api/v1/identities/{id}": {
+      "status": 200,
+      "body": {
+        "id": "0199e2e0-0000-7000-8000-000000000023",
+        "kind": "user",
+        "subject": "reader@example.com",
+        "displayName": "Captured reader",
+        "disabled": false,
+        "lastSeenAt": 1797013303659
+      }
+    },
+    "GET /api/v1/identities/{id}/effective-permissions": {
+      "status": 200,
+      "body": {
+        "identity": {
+          "id": "0199e2e0-0000-7000-8000-000000000023",
+          "kind": "user",
+          "subject": "reader@example.com",
+          "displayName": "Captured reader",
+          "disabled": false,
+          "lastSeenAt": 1797013303659
+        },
+        "groups": [],
+        "bootstrap": false,
+        "scopes": [
+          {
+            "scopeType": "environment",
+            "projectSlug": "atlas",
+            "environmentSlug": "production",
+            "role": "reader",
+            "sources": [
+              {
+                "via": "direct",
+                "grantId": "0199e2e0-0000-7000-8000-000000000033",
+                "role": "reader",
+                "scopeType": "environment",
+                "projectSlug": "atlas",
+                "environmentSlug": "production",
+                "group": null,
+                "expiresAt": null,
+                "decisive": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "GET /api/v1/access/unknown-identities": {
+      "status": 200,
+      "body": []
+    },
+    "POST /api/v1/grants": {
+      "status": 201,
+      "body": {
+        "id": "01a26656-f417-7002-998e-f1ea743a7e59",
+        "identityId": "0199e2e0-0000-7000-8000-000000000023",
+        "subject": "reader@example.com",
+        "role": "reader",
+        "scopeType": "environment",
+        "projectSlug": "capture",
+        "environmentSlug": "production",
+        "expiresAt": null
+      }
+    },
+    "GET /api/v1/grants": {
+      "status": 200,
+      "body": [
+        {
+          "id": "0199e2e0-0000-7000-8000-000000000031",
+          "identityId": "0199e2e0-0000-7000-8000-000000000021",
+          "subject": "admin@example.com",
+          "role": "admin",
+          "scopeType": "global",
+          "projectSlug": null,
+          "environmentSlug": null,
+          "expiresAt": null
+        },
+        {
+          "id": "0199e2e0-0000-7000-8000-000000000032",
+          "identityId": "0199e2e0-0000-7000-8000-000000000022",
+          "subject": "writer@example.com",
+          "role": "writer",
+          "scopeType": "project",
+          "projectSlug": "atlas",
+          "environmentSlug": null,
+          "expiresAt": null
+        },
+        {
+          "id": "0199e2e0-0000-7000-8000-000000000033",
+          "identityId": "0199e2e0-0000-7000-8000-000000000023",
+          "subject": "reader@example.com",
+          "role": "reader",
+          "scopeType": "environment",
+          "projectSlug": null,
+          "environmentSlug": "production",
+          "expiresAt": null
+        },
+        {
+          "id": "0199e2e0-0000-7000-8000-000000000034",
+          "identityId": "0199e2e0-0000-7000-8000-000000000024",
+          "subject": "1f0c2b8a4d6e9350f7a1c3b5d8e02f46.access",
+          "role": "reader",
+          "scopeType": "project",
+          "projectSlug": "atlas",
+          "environmentSlug": null,
+          "expiresAt": null
+        },
+        {
+          "id": "01a26656-f417-7002-998e-f1ea743a7e59",
+          "identityId": "0199e2e0-0000-7000-8000-000000000023",
+          "subject": "reader@example.com",
+          "role": "reader",
+          "scopeType": "environment",
+          "projectSlug": "capture",
+          "environmentSlug": "production",
+          "expiresAt": null
+        }
+      ]
+    },
+    "DELETE /api/v1/grants/{id}": {
+      "status": 204,
+      "body": null
+    },
+    "GET /api/v1/admin/keyring": {
+      "status": 200,
+      "body": {
+        "activeKid": "8d15f19c0bca43b9",
+        "entries": [
+          {
+            "kid": "8d15f19c0bca43b9",
+            "status": "active",
+            "rowsRemaining": 9,
+            "lastRekeyAt": null
+          },
+          {
+            "kid": "0000000000000000",
+            "status": "retired",
+            "rowsRemaining": 1,
+            "lastRekeyAt": null
+          }
+        ],
+        "oldKeyLoaded": false,
+        "safeToRemoveOldKey": false
+      }
+    },
+    "POST /api/v1/service-tokens": {
+      "status": 201,
+      "body": {
+        "token": {
+          "id": "01a26656-f498-7001-a7c5-2df7e51f929b",
+          "identityId": "01a26656-f498-7002-b066-80e6c969f3de",
+          "clientId": "f3ddd77a8fc3d6a0b0d24cf479e86bac.access",
+          "name": "Capture",
+          "cloudflareId": "c6bdb396-f7fb-4517-981e-c2cac3d7018e",
+          "cloudflareName": "prick:e11f804698105db674fc3e2579c9e73a:01a26656-f498-7001-a7c5-2df7e51f929b",
+          "adopted": false,
+          "disabled": false,
+          "status": "active",
+          "createdAt": 1797013304472,
+          "createdBy": "admin@example.com",
+          "rotatedAt": null,
+          "revokedAt": null,
+          "revokedBy": null,
+          "cloudflare": {
+            "expiresAt": 1828549304486,
+            "lastSeenAt": null,
+            "enabled": true,
+            "duration": "8760h",
+            "leakReportedAt": null
+          }
+        },
+        "grant": null,
+        "clientId": "f3ddd77a8fc3d6a0b0d24cf479e86bac.access",
+        "clientSecret": "e2ecfsecret520062c618de29d013755d31abc5ed0951b873bacd085751"
+      }
+    },
+    "GET /api/v1/service-tokens": {
+      "status": 200,
+      "body": {
+        "tokens": [
+          {
+            "id": "01a26656-f498-7001-a7c5-2df7e51f929b",
+            "identityId": "01a26656-f498-7002-b066-80e6c969f3de",
+            "clientId": "f3ddd77a8fc3d6a0b0d24cf479e86bac.access",
+            "name": "Capture",
+            "cloudflareId": "c6bdb396-f7fb-4517-981e-c2cac3d7018e",
+            "cloudflareName": "prick:e11f804698105db674fc3e2579c9e73a:01a26656-f498-7001-a7c5-2df7e51f929b",
+            "adopted": false,
+            "disabled": false,
+            "status": "active",
+            "createdAt": 1797013304472,
+            "createdBy": "admin@example.com",
+            "rotatedAt": null,
+            "revokedAt": null,
+            "revokedBy": null,
+            "cloudflare": {
+              "expiresAt": 1828549304486,
+              "lastSeenAt": null,
+              "enabled": true,
+              "duration": "8760h",
+              "leakReportedAt": null
+            }
+          }
+        ],
+        "cloudflare": "ok"
+      }
+    },
+    "POST /api/v1/service-tokens/{id}/rotate": {
+      "status": 200,
+      "body": {
+        "token": {
+          "id": "01a26656-f498-7001-a7c5-2df7e51f929b",
+          "identityId": "01a26656-f498-7002-b066-80e6c969f3de",
+          "clientId": "f3ddd77a8fc3d6a0b0d24cf479e86bac.access",
+          "name": "Capture",
+          "cloudflareId": "c6bdb396-f7fb-4517-981e-c2cac3d7018e",
+          "cloudflareName": "prick:e11f804698105db674fc3e2579c9e73a:01a26656-f498-7001-a7c5-2df7e51f929b",
+          "adopted": false,
+          "disabled": false,
+          "status": "active",
+          "createdAt": 1797013304472,
+          "createdBy": "admin@example.com",
+          "rotatedAt": 1797013304532,
+          "revokedAt": null,
+          "revokedBy": null,
+          "cloudflare": {
+            "expiresAt": 1828549304486,
+            "lastSeenAt": null,
+            "enabled": true,
+            "duration": "8760h",
+            "leakReportedAt": null
+          }
+        },
+        "clientId": "f3ddd77a8fc3d6a0b0d24cf479e86bac.access",
+        "clientSecret": "e2ecfsecret567d674c5c0030821be46c48f9d60c78bc70f987fca2f46a",
+        "previousSecretExpiresAt": null,
+        "warning": null
+      }
+    },
+    "POST /api/v1/service-tokens/{id}/refresh": {
+      "status": 200,
+      "body": {
+        "id": "01a26656-f498-7001-a7c5-2df7e51f929b",
+        "identityId": "01a26656-f498-7002-b066-80e6c969f3de",
+        "clientId": "f3ddd77a8fc3d6a0b0d24cf479e86bac.access",
+        "name": "Capture",
+        "cloudflareId": "c6bdb396-f7fb-4517-981e-c2cac3d7018e",
+        "cloudflareName": "prick:e11f804698105db674fc3e2579c9e73a:01a26656-f498-7001-a7c5-2df7e51f929b",
+        "adopted": false,
+        "disabled": false,
+        "status": "active",
+        "createdAt": 1797013304472,
+        "createdBy": "admin@example.com",
+        "rotatedAt": 1797013304532,
+        "revokedAt": null,
+        "revokedBy": null,
+        "cloudflare": {
+          "expiresAt": 1828549304576,
+          "lastSeenAt": null,
+          "enabled": true,
+          "duration": "8760h",
+          "leakReportedAt": null
+        }
+      }
+    },
+    "POST /api/v1/service-tokens/reconcile": {
+      "status": 200,
+      "body": {
+        "applied": false,
+        "entries": []
+      }
+    },
+    "DELETE /api/v1/service-tokens/{id}": {
+      "status": 204,
+      "body": null
+    },
+    "DELETE /api/v1/projects/{project}/environments/{env}": {
+      "status": 204,
+      "body": null
+    },
+    "DELETE /api/v1/projects/{project}": {
+      "status": 204,
+      "body": null
+    }
+  },
+  "errors": {
+    "rekey_unknown_kid": {
+      "route": "POST /api/v1/admin/rekey",
+      "status": 500,
+      "body": {
+        "code": "UNKNOWN_KID",
+        "message": "No master key with id 0000000000000000 is loaded. The keyring holds: 8d15f19c0bca43b9. If 0000000000000000 is a key you have retired, restore it in MASTER_KEY_OLD; if it is not, this row did not come from this deployment.",
+        "request_id": "01a26656-f47d-7000-b70c-25f7d0a5f69e",
+        "hint": "Restore the retired key in MASTER_KEY_OLD and redeploy, or investigate where this row came from."
+      }
+    },
+    "unauthenticated": {
+      "route": "GET /api/v1/whoami",
+      "status": 401,
+      "body": {
+        "code": "UNAUTHENTICATED",
+        "message": "No Cloudflare Access assertion was presented.",
+        "request_id": "01a26656-f552-7000-872f-6fcf29e3e6c8",
+        "hint": "Requests must carry the Cf-Access-Jwt-Assertion header, or the CF_Authorization cookie set by Access."
+      }
+    },
+    "not_found": {
+      "route": "GET /api/v1/projects/{project}",
+      "status": 404,
+      "body": {
+        "code": "NOT_FOUND",
+        "message": "No such project.",
+        "request_id": "01a26656-f55f-7000-904c-9a61413d56e2",
+        "hint": "It may not exist, or it may not be visible to you. Ask an administrator for a grant if you expected to see it."
+      }
+    },
+    "validation_failed": {
+      "route": "POST /api/v1/projects",
+      "status": 422,
+      "body": {
+        "code": "VALIDATION_FAILED",
+        "message": "The request body did not match the expected shape.",
+        "request_id": "01a26656-f571-7000-adb2-0afc21d6e68b",
+        "hint": "Every object schema is strict: an unknown or misspelled field is rejected rather than ignored. `issues` names the field paths; it never contains the values you sent.",
+        "issues": [
+          {
+            "path": "slug",
+            "message": "must be lowercase alphanumeric with single interior hyphens"
+          }
+        ]
+      }
+    },
+    "conflict": {
+      "route": "POST /api/v1/projects",
+      "status": 409,
+      "body": {
+        "code": "CONFLICT",
+        "message": "A project with the slug \"capture\" already exists.",
+        "request_id": "01a26656-f586-7000-a74d-8a9997bf66a7",
+        "hint": "Slugs are unique. Choose another, or open the existing one."
+      }
+    },
+    "precondition_failed": {
+      "route": "POST /api/v1/projects/{project}/environments/{env}/secrets:batch",
+      "status": 412,
+      "body": {
+        "code": "PRECONDITION_FAILED",
+        "message": "The environment has changed since you last read it.",
+        "request_id": "01a26656-f5af-7000-868e-1e8ef3fac5b6",
+        "hint": "Re-read the environment and re-submit with its current `expected_rev`. Nothing was written."
+      }
+    },
+    "forbidden": {
+      "route": "POST /api/v1/projects/{project}/environments/{env}/secrets:batch",
+      "status": 403,
+      "body": {
+        "code": "FORBIDDEN",
+        "message": "You do not have permission to perform this action.",
+        "request_id": "01a26656-f5c9-7000-9125-a6849358f2fa",
+        "hint": "An administrator can grant access from the Access screen; your subject now appears under \"Seen but not granted\"."
+      }
+    },
+    "service_tokens_unconfigured": {
+      "route": "GET /api/v1/service-tokens",
+      "status": 503,
+      "body": {
+        "code": "SERVICE_TOKENS_UNCONFIGURED",
+        "message": "Service-token management is not configured on this server.",
+        "request_id": "01a26656-f5e4-7000-8252-19b5e1333bd0",
+        "hint": "Set the CF_API_TOKEN secret and the CF_ACCOUNT_ID var on the Worker to manage service tokens from prick."
+      }
+    }
+  }
+}
