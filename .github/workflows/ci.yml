@@ -165,9 +165,15 @@ jobs:
             #
             # Deliberately NOT folded into `js`. `e2e` splices `*js`, so a
             # markdown typo would have queued the browser suite behind it.
+            #
+            # The renderer itself and the lockfile are inputs too: a Starlight
+            # or Astro bump changes what the build warns about, and a warning
+            # fails `docs:build`.
             docs:
               - *common
               - 'docs/**'
+              - 'packages/docs/**'
+              - 'pnpm-lock.yaml'
             e2e:
               - *js
               - 'e2e/**'
@@ -463,6 +469,10 @@ jobs:
       # documentation is gated without paying for the jobs that cannot fail
       # because of it.
       - run: mise run lint:docs
+
+      # The build the release workflow runs, with the same config: a warning
+      # fails it here, on the pull request, rather than on a `docs-v*` tag.
+      - run: mise run docs:build
 
   # ---------------------------------------------------------------------------
   # End-to-end

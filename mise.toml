@@ -666,8 +666,15 @@ run = "pnpm --dir packages/docs run dev"
 raw = true
 
 [tasks."docs:build"]
-description = "Build the documentation site from the docs/ Markdown"
+description = "Build the documentation site from the docs/ Markdown; a warning fails it"
+# A warning fails this build. Astro has no switch for that, so the docs site's
+# log destination, `packages/docs/strict-logger.mjs`, counts warnings and sets
+# the exit code; the release workflow's build goes through the same config.
+#
+# Sequenced after lint:docs and typecheck for the reason given under lint:docs:
+# all three sync the content layer through one data-store file.
 run = "pnpm --dir packages/docs run build"
+wait_for = ["bootstrap:js", "typecheck", "lint:docs"]
 
 [tasks."docs:preview"]
 description = "Serve the built documentation site locally"
@@ -722,6 +729,7 @@ depends = [
   "miri",
   "fuzz",
   "build",
+  "docs:build",
   "e2e:install",
   "e2e",
   "version:check",
