@@ -537,7 +537,9 @@ description = "cargo-deny over the fuzz crate's own Cargo.lock"
 # The same deny.toml: the fuzz crate is never published, but its dependencies
 # still build and run on every contributor's machine and in CI, so the bans,
 # the advisories and the git-source ban apply to them as much as to the CLI's.
-run = "cargo deny --manifest-path fuzz/Cargo.toml --config deny.toml check --allow license-not-encountered"
+# cargo-deny also merges in fuzz/deny.exceptions.toml, which holds the licence
+# exceptions only this tree needs.
+run = "cargo deny --manifest-path fuzz/Cargo.toml --config deny.toml check"
 
 [tasks.audit]
 description = "Advisory audit of every dependency tree"
