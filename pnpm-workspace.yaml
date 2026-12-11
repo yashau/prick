@@ -75,16 +75,6 @@ allowBuilds:
   workerd: true
 
 # -----------------------------------------------------------------------------
-# The eight per-platform CLI packages are optionalDependencies of the published
-# parent `@yashau/prick`. They are BUILT AT RELEASE TIME into dist/npm/ and do
-# not exist on the registry during development, so pnpm must not try to resolve
-# them here. End users installing from npm are unaffected -- this setting is
-# local to this workspace.
-# -----------------------------------------------------------------------------
-ignoredOptionalDependencies:
-  - "@yashau/prick-*"
-
-# -----------------------------------------------------------------------------
 # One version of the toolchain, workspace-wide.
 #
 # Referenced from package.json as `"typescript": "catalog:"`. Two packages
@@ -158,3 +148,11 @@ overrides:
   # graph is held on one stable release of the pair.
   "@emnapi/core": "1.11.3"
   "@emnapi/runtime": "1.11.3"
+
+  # Not an advisory: the eight per-platform CLI packages are optionalDependencies
+  # of the published parent `@yashau/prick`. They are BUILT AT RELEASE TIME into
+  # dist/npm/ and do not exist on the registry during development, so pnpm
+  # drops them from the graph here. `:optional` limits the removal to
+  # optionalDependencies. End users installing from npm are unaffected -- this
+  # override is local to this workspace.
+  "@yashau/prick-*:optional": "-"

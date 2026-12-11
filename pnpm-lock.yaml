@@ -204,6 +204,7 @@ overrides:
   css-what@<8.1.0: 8.1.0
   '@emnapi/core': 1.11.3
   '@emnapi/runtime': 1.11.3
+  '@yashau/prick-*:optional': '-'
 
 importers:
 
@@ -4469,9 +4470,6 @@ packages:
 
   zwitch@2.0.4:
     resolution: {integrity: sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A==}
-
-ignoredOptionalDependencies:
-  - '@yashau/prick-*'
 
 snapshots:
 
