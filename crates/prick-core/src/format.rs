@@ -219,8 +219,11 @@ pub fn yaml_line(key: &str, value: &str) -> String {
 
 /// Renders a YAML double-quoted scalar.
 ///
-/// Unlike the `env` format, YAML's double-quoted style defines a hexadecimal
-/// escape, so every control character is representable and this cannot fail.
+/// Unlike the `env` format, YAML's double-quoted style defines hexadecimal
+/// escapes, so every character is representable and this cannot fail.
+///
+/// A character is written raw only when YAML 1.2 and YAML 1.1 readers both
+/// read it back as itself; see [`yaml_needs_escape`].
 pub fn double_quote_yaml(value: &str) -> String {
     let mut out = String::with_capacity(value.len() + 2);
     out.push('"');
@@ -231,16 +234,39 @@ pub fn double_quote_yaml(value: &str) -> String {
             '\n' => out.push_str("\\n"),
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
-            c if u32::from(c) < 0x20 || c == '\u{7f}' => {
+            c if yaml_needs_escape(c) => {
                 let code = u32::from(c);
                 // Writing into a String is infallible.
-                let _ = write!(out, "\\x{code:02x}");
+                let _ = if code <= 0xFF {
+                    write!(out, "\\x{code:02x}")
+                } else {
+                    write!(out, "\\u{code:04x}")
+                };
             }
             c => out.push(c),
         }
     }
     out.push('"');
     out
+}
+
+/// Whether a character must be escaped inside a YAML double-quoted scalar.
+///
+/// Two rules, one for each YAML version a consumer might read with:
+///
+/// - **YAML 1.2** accepts only printable characters in a stream. It refuses
+///   the C0 controls, DEL, the C1 controls other than U+0085, U+FFFE and
+///   U+FFFF, and U+FEFF is a byte order mark that may not appear in a scalar.
+/// - **YAML 1.1** reads U+0085, U+2028 and U+2029 as line breaks, which a
+///   double-quoted scalar folds into a space: the value changes with no error.
+///
+/// Every other character is written raw, so ordinary non-ASCII text stays
+/// readable.
+fn yaml_needs_escape(ch: char) -> bool {
+    let code = u32::from(ch);
+    code < 0x20
+        || (0x7F..=0x9F).contains(&code)
+        || matches!(code, 0x2028 | 0x2029 | 0xFEFF | 0xFFFE | 0xFFFF)
 }
 
 /// Renders a JSON object with sorted keys and a trailing newline.
@@ -389,6 +415,23 @@ mod tests {
     fn yaml_can_represent_controls_that_env_cannot() {
         assert_eq!(double_quote_yaml("a\u{7}b"), r#""a\x07b""#);
         assert_eq!(double_quote_yaml("a\nb"), r#""a\nb""#);
+    }
+
+    #[test]
+    fn yaml_escapes_every_character_a_yaml_reader_refuses_or_folds() {
+        // Found by fuzzing `render`. YAML 1.2 refuses a stream holding a raw
+        // C1 control, U+FEFF inside a scalar, U+FFFE or U+FFFF, and YAML 1.1
+        // reads a raw U+0085, U+2028 or U+2029 as a line break, which a
+        // double-quoted scalar folds into a space.
+        assert_eq!(double_quote_yaml("a\u{88}b"), r#""a\x88b""#);
+        assert_eq!(double_quote_yaml("\u{85}\u{9f}"), r#""\x85\x9f""#);
+        assert_eq!(double_quote_yaml("\u{2028}\u{2029}"), r#""\u2028\u2029""#);
+        assert_eq!(double_quote_yaml("\u{feff}\u{fffe}\u{ffff}"), r#""\ufeff\ufffe\uffff""#);
+        // Printable characters on either side of those stay raw.
+        assert_eq!(
+            double_quote_yaml("~\u{a0}é\u{2027}\u{fffd}🔑"),
+            "\"~\u{a0}é\u{2027}\u{fffd}🔑\""
+        );
     }
 
     #[test]
