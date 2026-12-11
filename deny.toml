@@ -68,7 +68,7 @@ allow-wildcard-paths = true
 external-default-features = "allow"
 
 deny = [
-  # TLS is rustls + ring, everywhere, always. Cross-compiling openssl-sys to
+  # TLS is rustls + aws-lc-rs, everywhere, always. Cross-compiling openssl-sys to
   # aarch64-musl is the single worst part of Rust release engineering, and a
   # dynamically linked libssl defeats the point of a static binary.
   { name = "openssl" },
