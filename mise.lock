@@ -294,6 +294,35 @@ version = "0.13.2"
 backend = "cargo:cargo-fuzz"
 specifiers = ["0.13.2"]
 
+[[tools."github:oasdiff/oasdiff"]]
+version = "1.42.0"
+backend = "github:oasdiff/oasdiff"
+specifiers = ["1.42.0"]
+
+[tools."github:oasdiff/oasdiff"."platforms.linux-arm64"]
+checksum = "sha256:6a61b7ae41de86fd9b2dcf3ef082ac8394fc1a34e26e6ad9f047578f944d0987"
+checksum_source = "mise-versions"
+url = "https://github.com/oasdiff/oasdiff/releases/download/v1.42.0/oasdiff_1.42.0_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/oasdiff/oasdiff/releases/assets/834122858"
+
+[tools."github:oasdiff/oasdiff"."platforms.linux-x64"]
+checksum = "sha256:38e86350eac8a1cb6e0dfe2e87b0fee04ebb44f552e2db693ce7284cbaed9462"
+checksum_source = "mise-versions"
+url = "https://github.com/oasdiff/oasdiff/releases/download/v1.42.0/oasdiff_1.42.0_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/oasdiff/oasdiff/releases/assets/834122861"
+
+[tools."github:oasdiff/oasdiff"."platforms.macos-arm64"]
+checksum = "sha256:3c07a587a766a391bbf13cae77458ae41d139280f226ea9df02ec49138e644f8"
+checksum_source = "mise-versions"
+url = "https://github.com/oasdiff/oasdiff/releases/download/v1.42.0/oasdiff_1.42.0_darwin_all.tar.gz"
+url_api = "https://api.github.com/repos/oasdiff/oasdiff/releases/assets/834122930"
+
+[tools."github:oasdiff/oasdiff"."platforms.windows-x64"]
+checksum = "sha256:c21ac4963a53db2429740608df996ee97a29db91664b5b5fedccbe06ba8560ac"
+checksum_source = "mise-versions"
+url = "https://github.com/oasdiff/oasdiff/releases/download/v1.42.0/oasdiff_1.42.0_windows_amd64.tar.gz"
+url_api = "https://api.github.com/repos/oasdiff/oasdiff/releases/assets/834122860"
+
 [[tools.node]]
 version = "26.15.0"
 backend = "core:node"
