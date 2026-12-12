@@ -317,6 +317,11 @@ jobs:
           # installer on every run.
           cache-bin: false
       - run: mise run test:rust
+      # Writes a proxy into the runner's Internet Options and expects the client
+      # to use it. Ignored in `test:rust` because on a person's machine it
+      # changes a setting every program reads.
+      - if: matrix.os == 'windows-2025'
+        run: mise run test:rust:system-proxy
       # Doc tests are platform independent; running them three times buys
       # nothing but minutes.
       - if: matrix.os == 'ubuntu-24.04'
