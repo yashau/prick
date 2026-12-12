@@ -322,6 +322,17 @@ jobs:
       # changes a setting every program reads.
       - if: matrix.os == 'windows-2025'
         run: mise run test:rust:system-proxy
+      # clippy for the code only Windows compiles: the cfg(windows) halves of
+      # prick-exec, prick-auth and prk, and the Windows-only test files.
+      # rust-lint covers the rest on Linux. Here rather than in a job of its
+      # own because the expensive part of the Windows build, the dependencies'
+      # build scripts (aws-lc-sys compiling its C), is shared with test:rust
+      # above: the same features, so cargo reuses their output and only checks
+      # the crates themselves. aarch64-pc-windows-msvc, which the release also
+      # builds, is not linted separately: no code in the workspace is gated on
+      # the architecture, so clippy sees the same source there.
+      - if: matrix.os == 'windows-2025'
+        run: mise run lint:rust
       # Doc tests are platform independent; running them three times buys
       # nothing but minutes.
       - if: matrix.os == 'ubuntu-24.04'
