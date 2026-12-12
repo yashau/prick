@@ -100,5 +100,15 @@ export default defineConfig({
      * takes over a minute.
      */
     testTimeout: 20_000,
+
+    /*
+     * Every test file starts in a worker of its own, so no module-level state
+     * -- a cached key set, a "migrations applied" flag, a stubbed global --
+     * outlives the file that set it, and a file passes or fails on its own
+     * terms whatever ran before it. Stated rather than left to the default:
+     * Vitest reports the startup time a shared worker would save whenever the
+     * choice is implicit, and this is the choice.
+     */
+    isolate: true,
   },
 });
