@@ -514,7 +514,7 @@ mod tests {
         }
     }
 
-    /// The invocation `docs/guides/secrets.md` prints, character for
+    /// The invocation `docs/guides/secrets.mdx` prints, character for
     /// character.
     ///
     /// The documentation promised `--description` for a release in which the
@@ -535,7 +535,7 @@ mod tests {
             "--env",
             "production",
         ])
-        .expect("the invocation printed in docs/guides/secrets.md must parse");
+        .expect("the invocation printed in docs/guides/secrets.mdx must parse");
 
         let Command::Secrets(commands::secrets::SecretsCommand::Set(args)) = cli.command else {
             panic!("`secrets set` did not parse as itself");
@@ -561,8 +561,8 @@ mod tests {
         }
     }
 
-    /// Command lines printed in `docs/reference/cli/profile.md`,
-    /// `sign-in.md`, `run.md` and `docs/guides/multiple-servers.md`, character
+    /// Command lines printed in `docs/reference/cli/profile.mdx`,
+    /// `sign-in.mdx`, `run.mdx` and `docs/guides/multiple-servers.mdx`, character
     /// for character, so a documented invocation cannot drift into a clap
     /// error.
     #[test]

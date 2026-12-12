@@ -1480,7 +1480,7 @@ jobs:
             echo "- \`${OWNER}/homebrew-prick\` → \`Formula/prk.rb\`"
             echo
             echo "Both are attached to this run as the \`package-manifests\` artefact."
-            echo "See \`docs/contributing/releasing.md\` for the one-time App setup."
+            echo "See \`docs/contributing/releasing.mdx\` for the one-time App setup."
           } >> "$GITHUB_STEP_SUMMARY"
           echo "No DIST_APP_ID set — leaving the bucket and tap to a human."
 
@@ -1503,7 +1503,7 @@ jobs:
   #      and exits 0.
   #   3. The FIRST submission of a package is a manual `komac new`. This action
   #      updates an identifier winget-pkgs already knows; it cannot introduce
-  #      one. See docs/contributing/releasing.md.
+  #      one. See docs/contributing/releasing.mdx.
   # ---------------------------------------------------------------------------
   publish-winget:
     name: publish-winget

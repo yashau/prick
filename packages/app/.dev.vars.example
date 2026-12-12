@@ -3,7 +3,7 @@
 # Copy to `.dev.vars` (gitignored) and fill in. `vite dev` loads `.dev.vars` from
 # this directory, beside `cloudflare.config.ts`. `vite preview` reads only the
 # secrets `cloudflare.config.ts` declares, which is none -- see
-# docs/reference/configuration.md, or use `mise run demo`. `mise.toml` loads a
+# docs/reference/configuration.mdx, or use `mise run demo`. `mise.toml` loads a
 # repo-root `.dev.vars` into every task's environment as well.
 #
 # NOTHING HERE IS A REAL SECRET. Do not paste production values into this file.

@@ -520,6 +520,11 @@ empty build has to fail here rather than be discovered by a reader. The deploy
 uploads the verified `dist/` itself, with the Worker settings from
 `packages/docs/cloudflare.config.ts`; it builds nothing.
 
+The deploy job authenticates with two secrets: `CLOUDFLARE_API_TOKEN`, and
+`CLOUDFLARE_ACCOUNT_ID`, which names the account to deploy into. The account id
+is required whenever the token reaches more than one account, because the job
+has no terminal for `cf` to ask in.
+
 Docs releases are created with `--latest=false`. They are not pre-releases —
 nothing later supersedes them — but the repository's "Latest" badge belongs to the
 newest `v*` release, which is what people come here to download.

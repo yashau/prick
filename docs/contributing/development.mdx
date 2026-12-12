@@ -59,6 +59,10 @@ builds lives in the repository-root `docs/` directory and is read **in place** b
 Astro's content loader. There is deliberately no symlink and no prebuild copy step,
 so "the docs" has exactly one meaning.
 
+Pages are MDX (`.mdx`). In MDX a bare `<` or `{` in prose opens JSX or an
+expression, so write placeholders such as `<NAME>` and paths such as
+`/grants/{id}` inside backticks.
+
 The two workspaces never overlap: Cargo members are `crates/*` and `xtask`, pnpm
 packages are `packages/*` and `e2e`.
 

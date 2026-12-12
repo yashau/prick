@@ -49,6 +49,9 @@ The two workspaces never overlap: Cargo members are `crates/*` and `xtask`, pnpm
 The documentation Markdown lives at the repository root in `docs/` and is read **in place** by
 `packages/docs`. There is no copy step and no symlink, so "the docs" has exactly one meaning.
 
+Pages are MDX (`.mdx`). In MDX a bare `<` or `{` in prose opens JSX or an expression, so write
+placeholders such as `<NAME>` and paths such as `/grants/{id}` inside backticks.
+
 ## 3. Everyday commands
 
 `mise tasks` lists everything. The ones you will use:
@@ -103,7 +106,7 @@ yours to hold.
 - **Fuzzing** — `mise run fuzz` runs every libFuzzer target in `fuzz/` for 60 seconds on the pinned
   nightly. Most targets check that output reads back as its input, not only that nothing panics. A
   crash is a bug in the code under test: fix it there with a unit test, and add the input to
-  `fuzz/seeds/<target>/`. See `docs/contributing/testing.md`.
+  `fuzz/seeds/<target>/`. See `docs/contributing/testing.mdx`.
 
 If you add `unsafe`, it belongs in `prick-exec`, it needs a `// SAFETY:` comment, and it needs
 integration tests — miri cannot check it.
