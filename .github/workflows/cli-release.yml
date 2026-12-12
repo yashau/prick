@@ -540,6 +540,13 @@ jobs:
       # nothing in a stripped ELF describes the pnpm dependency tree.
       - name: Generate SBOM
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        # What the SBOM describes. A directory scan has no name or version of
+        # its own, so without these syft names the document after the path,
+        # `.`, and warns that it did. Syft reads its `source.name` and
+        # `source.version` settings from these variables.
+        env:
+          SYFT_SOURCE_NAME: prick
+          SYFT_SOURCE_VERSION: ${{ needs.version.outputs.version || '0.0.0-dev' }}
         with:
           path: .
           format: spdx-json
