@@ -41,12 +41,18 @@ env:
   # `version:` it downloads whatever mise release is newest at run time, and
   # `mise run` then executes through that binary -- here, inside the job holding
   # the Cloudflare deploy credentials. Same pin as ci.yml and cli-release.yml,
-  # and the same reasoning; the longer note is in ci.yml, and the three move
-  # together.
+  # and the same reasoning; the longer note is in ci.yml, with the reason for
+  # `minimum_release_age: ""`, and the three move together.
   PINNED_MISE_VERSION: "2026.12.5"
 
   # The version is derived from the tag, in UTC like everything else.
   TZ: UTC
+
+  # The branch name actions/checkout's `git init` gives, set through git's own
+  # environment config so the init prints no hint; see ci.yml.
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
 
 defaults:
   run:
@@ -77,6 +83,7 @@ jobs:
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
+          minimum_release_age: ""
           # Caching is off in BOTH directions because this workflow holds
           # Cloudflare deploy credentials.
           #

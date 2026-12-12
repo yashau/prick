@@ -262,7 +262,9 @@ export async function exportSecrets(
   const keyring = requireKeyring(ctx);
   const rows = await readCurrent(ctx, environment.id);
 
-  const out: Record<string, string> = {};
+  // No prototype: `__proto__` is a valid key name, and on a plain object
+  // assigning it a string changes nothing, so the key would vanish.
+  const out: Record<string, string> = Object.create(null) as Record<string, string>;
 
   for (const row of rows) {
     if (row.ciphertext === null) {

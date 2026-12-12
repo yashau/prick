@@ -446,6 +446,12 @@ letters, digits or underscores, at most 256 characters. That holds for `set`, a
 `VALIDATION_FAILED` naming the keys (never a value), and nothing is written, the
 valid keys included.
 
+`__proto__` is such a key name, but a JSON request body cannot carry it: the
+request parsing drops an own `__proto__` key from every object, so any body
+holding one is a `422` `VALIDATION_FAILED` with its path in `issues`, rather
+than a write that silently loses it. Import it instead: `secrets:import` parses
+its `content` itself and keeps it, and every export returns it.
+
 `POST /secrets:rollback` moves **forward**: version N is decrypted and
 re-encrypted as `current + 1`. The old envelope is never resurrected, because its
 AAD binds it to version N.
