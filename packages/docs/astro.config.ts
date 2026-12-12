@@ -3,9 +3,29 @@ import tailwindcss from "@tailwindcss/vite";
 import nimbus, { defineConfig as defineNimbusConfig } from "@cloudflare/nimbus-docs";
 import { tableScroll } from "@cloudflare/nimbus-docs/markdown";
 
-import { SITE_TAGLINE, SITE_TITLE, sidebarItems, warnIfDocsMissing } from "./docs-source";
+import {
+  SITE_TAGLINE,
+  SITE_TITLE,
+  lastmodForUrl,
+  pageDatesUnavailable,
+  sidebarItems,
+  warnIfDocsMissing,
+} from "./docs-source";
 
 warnIfDocsMissing();
+
+// The pages' dates come from git (page-dates.mjs). A shallow clone has too
+// little history to date them, so the site builds without dates and says so
+// here; this is an expected state for a pull request's checkout, not a
+// warning. The release checks out the full history, and docs-release.yml
+// fails if the built sitemap carries no dates.
+if (pageDatesUnavailable()) {
+  console.log(
+    '[docs] Shallow clone: pages carry no "Last updated" date and the sitemap no ' +
+      "<lastmod>. Fetch the full history (git fetch --unshallow, or fetch-depth: 0 " +
+      "in CI) to include them.",
+  );
+}
 
 const nimbusConfig = defineNimbusConfig({
   // The public docs hostname. Used for canonical URLs, the sitemap, robots.txt
@@ -92,6 +112,11 @@ export default defineConfig({
       rules: {
         "nimbus/frontmatter-shape": "error",
         "nimbus/internal-link": "error",
+      },
+      // Each page's `<lastmod>` is the date its file under docs/ last changed.
+      // Nimbus dates only pages under src/content/ from git on its own.
+      sitemap: {
+        serialize: (item) => ({ ...item, lastmod: lastmodForUrl(item.url) ?? item.lastmod }),
       },
       markdown: {
         // Wrap wide tables so they scroll instead of overflowing the page
