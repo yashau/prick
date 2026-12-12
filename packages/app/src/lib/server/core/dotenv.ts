@@ -434,7 +434,9 @@ function assertNothingAfterClose(cursor: Cursor, key: string): void {
  * numbers, which a bare `Record<string, string>` cannot carry.
  */
 export function parseDotenvToMap(source: string): Record<string, string> {
-  const out: Record<string, string> = {};
+  // No prototype: `__proto__` is a valid key name, and on a plain object
+  // assigning it a string changes nothing, so the key would vanish.
+  const out: Record<string, string> = Object.create(null) as Record<string, string>;
   for (const entry of parseDotenv(source).entries) out[entry.key] = entry.value;
   return out;
 }
