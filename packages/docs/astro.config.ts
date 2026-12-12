@@ -108,7 +108,7 @@ export default defineConfig({
 
       // The 404 page is `src/pages/404.astro`. Starlight's built-in route looks
       // its content up as entry `404` of the docs collection, which here would
-      // mean a `docs/404.md`: a documentation page Starlight also renders at
+      // mean a `docs/404.mdx`: a documentation page Starlight also renders at
       // `/404/`, colliding with the route. Without that entry the lookup logs a
       // warning, and a warning fails this build. `cloudflare.config.ts` points
       // `notFoundHandling` at the `/404.html` the page produces.

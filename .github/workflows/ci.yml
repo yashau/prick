@@ -509,7 +509,7 @@ jobs:
       # `docs/openapi.json` is generated from the router, and this is the check
       # that fails when it is stale.
       #
-      # `docs/reference/api.md` said "that check runs in CI -- so the API
+      # `docs/reference/api.mdx` said "that check runs in CI -- so the API
       # surface shows up in a pull request diff even when the change that
       # produced it is three files away". It did not run in CI. The claim was
       # the useful half, so the check is what changed.

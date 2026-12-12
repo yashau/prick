@@ -223,7 +223,7 @@ mod tests {
         assert!(Cli::try_parse_from(["prk", "run"]).is_err());
     }
 
-    /// The guard is a security control and `docs/reference/cli/errors.md`
+    /// The guard is a security control and `docs/reference/cli/errors.mdx`
     /// tells scripts to branch on its code, so the refusal has to keep that
     /// code on the way out of `prick-exec`.
     ///

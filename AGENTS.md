@@ -214,7 +214,7 @@ Breaking these fails the build, not review.
   `app:*` on `app-v`. The app line has no workflow; `app:set` stamps its version before a deploy.
   **Cutting the version is what releases it** — `mise run cli:cut` / `docs:cut` push the tag, and
   that push is the only trigger for `cli-release.yml` / `docs-release.yml`. Neither workflow
-  computes a version, and nothing in CI moves a ref. See `docs/contributing/releasing.md`.
+  computes a version, and nothing in CI moves a ref. See `docs/contributing/releasing.mdx`.
 - Conventional Commits. We squash-merge, so the PR title becomes the commit message.
 - `unsafe` belongs only in `prick-exec`, needs a `// SAFETY:` comment, and needs integration tests —
   miri cannot reach it.
@@ -248,7 +248,7 @@ loads are both thin transports over it — so authorization is written once, in 
 `docs/openapi.json` is **generated** from the Hono router by `mise run openapi`, and
 `mise run openapi:check` fails if it is stale. Never hand-edit it; if you changed a route,
 regenerate it in the same commit. It is the source of truth for the HTTP surface, and
-`docs/reference/api.md` summarises it rather than duplicating it.
+`docs/reference/api.mdx` summarises it rather than duplicating it.
 
 ## UI
 
