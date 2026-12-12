@@ -1,13 +1,13 @@
 import adapter from "@sveltejs/adapter-cloudflare";
 import { sveltekit } from "@sveltejs/kit/vite";
 import { vitePreprocess } from "@sveltejs/vite-plugin-svelte";
-import { existsSync } from "node:fs";
-import { chmod, copyFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, transformWithOxc, type Plugin } from "vite";
 
+import { syncOwnerOnlyCopy, wrapWorkerEntryFiles } from "./plugins/worker-files.mjs";
 import { APP_VERSION } from "./src/lib/version.js";
 
 /**
@@ -56,29 +56,11 @@ function wrapWorkerEntry(): Plugin {
     buildApp: {
       order: "post",
       async handler() {
-        const entry = resolve(WORKER_BUNDLE, "index.js");
-        if (!existsSync(entry)) {
-          throw new Error(
-            `wrap-worker-entry: the adapter did not write ${entry}. The Worker would deploy without its ExecutionContext.`,
-          );
-        }
-
         const source = resolve(import.meta.dirname, "src/lib/server/execution-context.ts");
         const { code } = await transformWithOxc(await readFile(source, "utf8"), source, {
           lang: "ts",
         });
-
-        await rename(entry, resolve(WORKER_BUNDLE, "sveltekit-worker.js"));
-        await writeFile(resolve(WORKER_BUNDLE, "execution-context.js"), code);
-        await writeFile(
-          entry,
-          [
-            'import sveltekit from "./sveltekit-worker.js";',
-            'import { withExecutionContext } from "./execution-context.js";',
-            "export default withExecutionContext(sveltekit);",
-            "",
-          ].join("\n"),
-        );
+        await wrapWorkerEntryFiles(WORKER_BUNDLE, code);
       },
     },
   };
@@ -90,31 +72,25 @@ function wrapWorkerEntry(): Plugin {
  * In `vite dev` the adapter serves bindings through a platform proxy that it
  * configures from a file it writes to `.svelte-kit/cloudflare/wrangler.json`,
  * and that proxy reads `.dev.vars` only from the directory holding that file.
- * The documented place for local secrets is beside `cloudflare.config.ts`,
- * which is also where `vite preview` reads them, so this copies the file there
- * before the dev server starts -- and removes the copy when the source is gone,
- * so deleting `.dev.vars` takes effect on the next start. Without it `vite dev`
- * has no `MASTER_KEY`, and every request is a 500 rather than the 401 a server
- * with no Access in front of it should answer.
+ * The documented place for local secrets is beside `cloudflare.config.ts`, so
+ * this copies the file there before the dev server starts -- and removes the
+ * copy when the source is gone, so deleting `.dev.vars` takes effect on the
+ * next start. Without it `vite dev` has no `MASTER_KEY`, and every request is
+ * a 500 rather than the 401 a server with no Access in front of it should
+ * answer.
  *
- * The copy stays under the gitignored `.svelte-kit/`, written owner-only.
+ * The copy stays under the gitignored `.svelte-kit/`, owner-only from the
+ * moment it exists; see `syncOwnerOnlyCopy` in `plugins/worker-files.mjs`.
  */
 function devVarsForDevServer(): Plugin {
   return {
     name: "dev-vars-for-dev-server",
     apply: (_config, env) => env.command === "serve" && env.isPreview !== true,
     async configResolved(config) {
-      const source = resolve(config.root, ".dev.vars");
-      const target = resolve(config.root, ".svelte-kit/cloudflare/.dev.vars");
-
-      if (!existsSync(source)) {
-        await rm(target, { force: true });
-        return;
-      }
-
-      await mkdir(resolve(target, ".."), { recursive: true });
-      await copyFile(source, target);
-      await chmod(target, 0o600);
+      await syncOwnerOnlyCopy(
+        resolve(config.root, ".dev.vars"),
+        resolve(config.root, ".svelte-kit/cloudflare/.dev.vars"),
+      );
     },
   };
 }
