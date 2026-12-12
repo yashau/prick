@@ -306,7 +306,10 @@ jobs:
           add_shims_to_path: false
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          shared-key: test-${{ matrix.os }}
+          # Windows also runs clippy below, so its entry holds clippy's
+          # output as well; the suffix starts that entry afresh, because
+          # rust-cache saves nothing over a key that restored in full.
+          shared-key: test-${{ matrix.os }}${{ matrix.os == 'windows-2025' && '-clippy' || '' }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
           # Leave ~/.cargo/bin out of the cache: it holds rustup and its proxies,
           # never a tool of ours. mise-action exports CARGO_HOME, so the next
@@ -322,6 +325,18 @@ jobs:
       # changes a setting every program reads.
       - if: matrix.os == 'windows-2025'
         run: mise run test:rust:system-proxy
+      # clippy for the code only Windows compiles: the cfg(windows) halves of
+      # prick-exec, prick-auth and prk, and the Windows-only test files.
+      # rust-lint covers the rest on Linux. Here, in the job that already has
+      # the toolchain and a warm target/, rather than in a job that would
+      # install and restore both again. clippy's check build links its build
+      # scripts against a host libc of its own, so aws-lc-sys's C is compiled
+      # a second time; the cache key above carries this step's name so that
+      # main saves that output too. aarch64-pc-windows-msvc, which the release
+      # also builds, is not linted separately: no code in the workspace is
+      # gated on the architecture, so clippy sees the same source there.
+      - if: matrix.os == 'windows-2025'
+        run: mise run lint:rust
       # Doc tests are platform independent; running them three times buys
       # nothing but minutes.
       - if: matrix.os == 'ubuntu-24.04'
