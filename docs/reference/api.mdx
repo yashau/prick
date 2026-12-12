@@ -597,9 +597,9 @@ because a client paired the wrong two values.
 `slug` is absent from `UpdateGroupBody`. A rename that silently repoints an
 identifier somebody wrote down is a change nobody notices until it matters.
 
-The `409 LAST_ADMIN` guard covers `DELETE /groups/{id}`, `DELETE
-…/members/{identityId}` and `DELETE …/grants/{grantId}` as well as `DELETE
-/grants/{id}` — each of them can remove the installation's last usable global
+The `409 LAST_ADMIN` guard covers `DELETE /groups/{id}`,
+`DELETE …/members/{identityId}` and `DELETE …/grants/{grantId}` as well as
+`DELETE /grants/{id}` — each of them can remove the installation's last usable global
 administrator, and two of them do it through an endpoint whose name does not
 contain the word "grant".
 
@@ -818,7 +818,7 @@ atomicity, so an oversized write is refused rather than made non-atomic.
 ## Request bodies
 
 | Schema                       | Shape                                                                                                                                                |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `CreateProjectBody`          | `{ slug, name, description? }`                                                                                                                       |
 | `UpdateProjectBody`          | `{ name?, description? }`                                                                                                                            |
 | `CreateEnvironmentBody`      | `{ slug, name, description? }`                                                                                                                       |
