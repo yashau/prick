@@ -210,6 +210,20 @@ Delete secret `OLD_TOKEN`? [y/N]
 Deleted `OLD_TOKEN` (rev 45).
 ```
 
+### A key outside the key-name grammar
+
+`rm` sends the key exactly as typed, so it also removes a key an older release
+stored outside the grammar, such as `API-KEY` from a JSON import. Quote it for
+your shell:
+
+```bash
+prk secrets rm 'API-KEY' --project api --env production
+```
+
+A server accepts this from the app release after 2026.1119.0 on, and only for a
+name stored exactly so. An older server answers `VALIDATION_FAILED` (exit 11), and
+`prk` adds why; there, `prk secrets upload` of a file without the key removes it.
+
 ### Record why it went
 
 ```bash
@@ -439,9 +453,10 @@ and `~`, `12:30` as a sexagesimal integer, `0755` as octal.
 `prk secrets download --format json | diff` is meaningful.
 
 Every key in the export must be a valid key name, in every format: `env` and
-`shell` write the key unquoted, as syntax. The server applies the same grammar to
-every write, so a key outside it ends the download with `NOT_A_PRICK_SERVER`
-(exit 7) and writes nothing.
+`shell` write the key unquoted, as syntax. App releases up to 2026.1119.0 stored a
+JSON import's keys unchecked, so an environment can hold one outside the grammar;
+the download then ends with `INVALID_STORED_KEY` (exit 14), names every such key,
+and writes nothing. Remove them with [`prk secrets rm`](#prk-secrets-rm).
 
 :::caution[One value can be unrepresentable in `env` format]
 The `env` format emits no `\uXXXX` escapes, because most `.env` consumers read
@@ -553,6 +568,7 @@ will read back — that is `RESPONSE_TOO_LARGE`, exit 12.
 | `PAYLOAD_TOO_LARGE`      | 11   | The environment would exceed its cap, or a value is too large                             | Split across environments, or raise the limit                |
 | `VALIDATION_FAILED`      | 11   | A key name was rejected, or the uploaded document could not be parsed unambiguously       | Fix the line the error names; the parser rules are above     |
 | `UNREPRESENTABLE_OUTPUT` | 9    | A value cannot be encoded in the chosen format                                            | Use `--format json` or `--format yaml`                       |
+| `INVALID_STORED_KEY`     | 14   | The environment holds a key outside the key-name grammar; the error names each one        | `prk secrets rm '<key>'` for each                            |
 | `RESPONSE_TOO_LARGE`     | 12   | The environment holds more secret data than one response can carry                        | `prk secrets list`, then delete or shrink the largest values |
 | `SERVER_ERROR`           | 8    | Message ends `(DECRYPT_FAILED)`: stored bytes were not sealed against the row they sit in | Treat as tampering; see [Key rotation](/guides/key-rotation) |
 
