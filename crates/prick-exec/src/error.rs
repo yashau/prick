@@ -171,7 +171,8 @@ fn is_exec_format_error(source: &io::Error) -> bool {
     const ERROR_BAD_EXE_FORMAT: i32 = 193;
     /// `ERROR_EXE_MACHINE_TYPE_MISMATCH`.
     const ERROR_EXE_MACHINE_TYPE_MISMATCH: i32 = 216;
-    matches!(source.raw_os_error(), Some(ERROR_BAD_EXE_FORMAT | ERROR_EXE_MACHINE_TYPE_MISMATCH))
+    let code = source.raw_os_error();
+    return matches!(code, Some(ERROR_BAD_EXE_FORMAT | ERROR_EXE_MACHINE_TYPE_MISMATCH));
 }
 
 #[cfg(not(any(unix, windows)))]
