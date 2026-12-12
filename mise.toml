@@ -468,6 +468,12 @@ flag "--seconds <seconds>" default="600" help="How long to run it"
 tools = { rust = "nightly-2026-12-07" }
 run = "node scripts/fuzz.mjs --seconds {{ usage.seconds }} {{ usage.target }}"
 
+[tasks."fuzz:minimize"]
+description = "Shrink every working corpus in fuzz/corpus/ to the inputs that cover the same code"
+# CI's nightly run does this before it caches the corpus; see scripts/fuzz.mjs.
+tools = { rust = "nightly-2026-12-07" }
+run = "node scripts/fuzz.mjs --minimize"
+
 # ---------------------------------------------------------------------------
 # DEV / E2E
 # ---------------------------------------------------------------------------
