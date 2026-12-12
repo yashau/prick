@@ -131,6 +131,36 @@ impl From<prick_auth::profiles::ProfileStoreError> for CliError {
     }
 }
 
+/// How to get rid of a stored key outside the key-name grammar.
+///
+/// Such a key comes from a JSON import into an app release up to 2026.1119.0,
+/// which stored its keys unchecked. Removing it is a `delete` naming it
+/// exactly, which a server accepts from the release after 2026.1119.0 on.
+const INVALID_STORED_KEY_HINT: &str = "The server holds these keys from a JSON import an older \
+     release accepted unchecked. Remove each with `prk secrets rm '<key>'`, quoting it for your \
+     shell; that needs an app release after 2026.1119.0, and an older server answers 422. On any \
+     server, `prk secrets upload` of a file without them replaces the environment.";
+
+/// Why an older server refused to delete a key outside the grammar.
+const OLD_SERVER_DELETE_HINT: &str = "This server checks every key it is asked to delete \
+     against the key-name grammar, so it cannot remove a key it stored outside it. Deleting one \
+     needs an app release after 2026.1119.0; on this server, `prk secrets upload` of a file \
+     without the key replaces the environment and removes it.";
+
+/// Adds the reason to an older server's refusal to delete `key`.
+///
+/// An app release up to 2026.1119.0 validates every name in a batch `delete`
+/// and answers 422 for one outside the grammar, even one it stored. A newer
+/// server deletes such a key when it is stored and says it is not stored
+/// otherwise; that answer, and any refusal of a key inside the grammar, is
+/// left as the server gave it.
+pub(crate) fn delete_refusal(err: prick_api::ApiError, key: &str) -> prick_api::ApiError {
+    let older_server = err.kind() == ErrorKind::Validation
+        && prick_core::keyname::validate(key).is_err()
+        && !err.to_string().contains("not stored");
+    if older_server { err.with_server_hint(OLD_SERVER_DELETE_HINT) } else { err }
+}
+
 impl CliError {
     /// The process exit code for this failure.
     ///
@@ -146,7 +176,9 @@ impl CliError {
             // shell's, and reproducing them exactly is what makes `prk run`
             // transparent to a script.
             Self::Launch(err) => u8::try_from(err.exit_code()).unwrap_or(EXIT_FAILURE),
-            Self::Format(FormatError::InvalidKey { .. }) => ErrorKind::NotPrick.exit_code(),
+            Self::Format(FormatError::InvalidKeys { .. }) => {
+                prick_core::classify::EXIT_INVALID_STORED_KEY
+            }
             Self::Format(_) => prick_core::classify::EXIT_UNREPRESENTABLE,
             Self::TruncatedOutput(_) => prick_core::classify::EXIT_TRUNCATED,
             Self::Scope(_) | Self::Guard(_) => ErrorKind::Validation.exit_code(),
@@ -161,7 +193,7 @@ impl CliError {
             Self::Auth(err) => err.code(),
             Self::Target(err) => err.code(),
             Self::Launch(_) => "LAUNCH_FAILED",
-            Self::Format(FormatError::InvalidKey { .. }) => ErrorKind::NotPrick.code(),
+            Self::Format(FormatError::InvalidKeys { .. }) => "INVALID_STORED_KEY",
             Self::Format(_) => "UNREPRESENTABLE_OUTPUT",
             Self::TruncatedOutput(_) => "TRUNCATED_OUTPUT",
             Self::Scope(_) => "INVALID_SCOPE",
@@ -205,13 +237,7 @@ impl CliError {
             Self::Auth(err) => err.hint(),
             Self::Target(err) => err.hint(),
             Self::Launch(err) => err.hint(),
-            // The server applies the key-name grammar to every write, so an
-            // export breaking it came from something that is not keeping the
-            // API's contract. The value is fine; the source is in question.
-            Self::Format(FormatError::InvalidKey { .. }) => Some(
-                "A prick server refuses such a key on every write. Check that --api-url, or \
-                 the profile in use, points at the deployment you expect.",
-            ),
+            Self::Format(FormatError::InvalidKeys { .. }) => Some(INVALID_STORED_KEY_HINT),
             Self::Format(_) => Some(
                 "The value contains a control character this format cannot encode. \
                  Use --format json or --format yaml, both of which can.",
@@ -290,14 +316,50 @@ mod tests {
     }
 
     #[test]
-    fn a_key_outside_the_grammar_is_a_server_breaking_its_contract_not_a_bad_value() {
-        // The server refuses such a key on every write, so an export holding
-        // one did not come from a server keeping its contract -- and the
-        // control-character hint would send the reader to --format json.
-        let err = CliError::Format(FormatError::InvalidKey { key: "A;id".to_owned() });
-        assert_eq!(err.exit_code(), ErrorKind::NotPrick.exit_code());
-        assert_eq!(err.code(), "NOT_A_PRICK_SERVER");
-        assert!(err.hint().is_some_and(|hint| hint.contains("--api-url")));
+    fn a_stored_key_outside_the_grammar_has_its_own_code_and_says_how_to_remove_it() {
+        // Not NOT_A_PRICK_SERVER: app releases up to 2026.1119.0 stored such
+        // keys from a JSON import, so a genuine prick server can hold one, and
+        // sending the user to check --api-url would be the wrong turn.
+        let err = CliError::Format(FormatError::InvalidKeys { keys: vec!["A;id".to_owned()] });
+        assert_eq!(err.exit_code(), prick_core::classify::EXIT_INVALID_STORED_KEY);
+        assert_eq!(err.code(), "INVALID_STORED_KEY");
+        let hint = err.hint().expect("the failure is actionable");
+        assert!(hint.contains("prk secrets rm"), "{hint}");
+        assert!(hint.contains("2026.1119.0"), "{hint}");
+        assert!(!hint.contains("--api-url"), "{hint}");
+    }
+
+    #[test]
+    fn an_older_servers_refusal_to_delete_such_a_key_says_why() {
+        // An app release up to 2026.1119.0 validates every `delete` name with
+        // the grammar, so it answers 422 to removing the key it stored.
+        let refused = || {
+            prick_api::ApiError::new(
+                ErrorKind::Validation,
+                "The request body did not match the expected shape.",
+            )
+            .with_server_code("VALIDATION_FAILED")
+        };
+        let hinted = delete_refusal(refused(), "API-KEY");
+        let hint = CliError::Api(hinted).hint().map(str::to_owned).unwrap_or_default();
+        assert!(hint.contains("2026.1119.0"), "{hint}");
+
+        // A key inside the grammar, or a newer server's own refusal of a name
+        // it does not store, keeps the server's account.
+        for (err, key) in [
+            (refused(), "API_KEY"),
+            (
+                prick_api::ApiError::new(
+                    ErrorKind::Validation,
+                    "These keys ... are not stored in this environment: \"API-KEY\".",
+                )
+                .with_server_code("VALIDATION_FAILED"),
+                "API-KEY",
+            ),
+        ] {
+            let hint = CliError::Api(delete_refusal(err, key)).hint().map(str::to_owned);
+            assert!(!hint.unwrap_or_default().contains("2026.1119.0"), "{key}");
+        }
     }
 
     #[test]

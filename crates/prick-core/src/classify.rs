@@ -291,6 +291,16 @@ pub const EXIT_UNREPRESENTABLE: u8 = 9;
 /// this client will not read, 13 is an answer stdout would not take.
 pub const EXIT_TRUNCATED: u8 = 13;
 
+/// Exit code for an export holding a key outside the key-name grammar.
+///
+/// The server answered, and answered correctly by its own lights: app releases
+/// up to 2026.1119.0 stored a JSON import's keys unchecked, so a genuine
+/// deployment can hold `API-KEY` or `A;id;B`. Nothing is written, because an
+/// `env` or `shell` rendering of such a key is broken or executable. The way
+/// out is to remove the key, which is why it has a number of its own rather
+/// than sharing one with a server that is not prick.
+pub const EXIT_INVALID_STORED_KEY: u8 = 14;
+
 impl fmt::Display for ErrorKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.code())
@@ -395,6 +405,11 @@ mod tests {
                 EXIT_TRUNCATED,
                 "{kind} collided with the truncated-output code"
             );
+            assert_ne!(
+                kind.exit_code(),
+                EXIT_INVALID_STORED_KEY,
+                "{kind} collided with the invalid-stored-key code"
+            );
         }
         assert_eq!(ErrorKind::Unauthenticated.exit_code(), 3);
         assert_eq!(ErrorKind::Forbidden.exit_code(), 4);
@@ -454,8 +469,14 @@ mod tests {
         // place. A repeat here is how a broken pipe comes to look like an
         // unencodable value -- and 12 was taken by ResponseTooLarge while this
         // code was being written, which is the collision this catches.
-        let mut codes =
-            [EXIT_SUCCESS, EXIT_FAILURE, EXIT_USAGE, EXIT_UNREPRESENTABLE, EXIT_TRUNCATED];
+        let mut codes = [
+            EXIT_SUCCESS,
+            EXIT_FAILURE,
+            EXIT_USAGE,
+            EXIT_UNREPRESENTABLE,
+            EXIT_TRUNCATED,
+            EXIT_INVALID_STORED_KEY,
+        ];
         let count = codes.len();
         codes.sort_unstable();
         let unique: Vec<u8> = {

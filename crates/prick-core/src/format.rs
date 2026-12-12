@@ -58,21 +58,33 @@ pub enum FormatError {
         /// The format that rejected it.
         format: &'static str,
     },
-    /// A key was not a valid key name. The server enforces the same grammar,
-    /// so a key outside it means the export did not come from a server
-    /// keeping its contract. The key is shown escaped, so a control character
-    /// in it reaches the terminal as text.
+    /// Keys that are not valid key names. App releases up to 2026.1119.0
+    /// stored a JSON import's keys unchecked, so a genuine server can hold
+    /// one. Every such key is listed, so all of them can be removed in one
+    /// pass; each is shown escaped, so a control character in it reaches the
+    /// terminal as text.
     #[error(
-        "the export holds the key {key:?}, which is not a valid key name; \
-         refusing to write any of it"
+        "the export holds keys that are not valid key names: {}; refusing to write any of it",
+        name_keys(keys)
     )]
-    InvalidKey {
-        /// The key, escaped by `Debug` when displayed.
-        key: String,
+    InvalidKeys {
+        /// The keys, in key order.
+        keys: Vec<String>,
     },
     /// The requested format name was not recognised.
     #[error("unknown output format `{0}`")]
     UnknownFormat(String),
+}
+
+/// Lists keys for a message: each escaped by `Debug`, at most ten, and a count
+/// of the rest, so a hostile export cannot make the message its own size.
+fn name_keys(keys: &[String]) -> String {
+    const SHOWN: usize = 10;
+    let mut listed: Vec<String> = keys.iter().take(SHOWN).map(|key| format!("{key:?}")).collect();
+    if keys.len() > SHOWN {
+        listed.push(format!("and {} more", keys.len() - SHOWN));
+    }
+    listed.join(", ")
 }
 
 /// The output formats `prk secrets download` can produce.
@@ -138,7 +150,7 @@ impl FromStr for OutputFormat {
 ///
 /// # Errors
 ///
-/// Returns [`FormatError::InvalidKey`] for a key that is not a valid key name,
+/// Returns [`FormatError::InvalidKeys`] for keys that are not valid key names,
 /// and [`FormatError::UnrepresentableControl`] if a value cannot be encoded in
 /// the target format. Nothing is written in either case -- a partial file is
 /// worse than no file.
@@ -146,8 +158,10 @@ pub fn render(
     format: OutputFormat,
     secrets: &BTreeMap<String, String>,
 ) -> Result<String, FormatError> {
-    if let Some(key) = secrets.keys().find(|key| keyname::validate(key).is_err()) {
-        return Err(FormatError::InvalidKey { key: key.clone() });
+    let invalid: Vec<String> =
+        secrets.keys().filter(|key| keyname::validate(key).is_err()).cloned().collect();
+    if !invalid.is_empty() {
+        return Err(FormatError::InvalidKeys { keys: invalid });
     }
 
     match format {
@@ -538,11 +552,34 @@ mod tests {
             let secrets = map(&[(key, "v"), ("FINE", "v")]);
             for format in OutputFormat::ALL {
                 assert!(
-                    matches!(render(format, &secrets), Err(FormatError::InvalidKey { .. })),
+                    matches!(render(format, &secrets), Err(FormatError::InvalidKeys { .. })),
                     "{format} rendered the key {key:?}"
                 );
             }
         }
+    }
+
+    #[test]
+    fn the_refusal_names_every_key_outside_the_grammar_and_only_those() {
+        // So the user can remove each of them in one pass rather than one
+        // download per key.
+        let secrets = map(&[("API-KEY", "v"), ("FINE", "v"), ("app.name", "v"), ("A;id;B", "v")]);
+        let Err(FormatError::InvalidKeys { keys }) = render(OutputFormat::Env, &secrets) else {
+            panic!("rendered keys outside the grammar");
+        };
+        assert_eq!(keys, ["A;id;B", "API-KEY", "app.name"]);
+        let message = FormatError::InvalidKeys { keys }.to_string();
+        assert!(message.contains(r#""A;id;B", "API-KEY", "app.name""#), "{message}");
+        assert!(!message.contains("FINE"), "{message}");
+    }
+
+    #[test]
+    fn a_long_list_of_refused_keys_is_cut_short_in_the_message() {
+        let keys: Vec<String> = (0..25).map(|n| format!("K-{n:02}")).collect();
+        let message = FormatError::InvalidKeys { keys }.to_string();
+        assert!(message.contains("\"K-09\""), "{message}");
+        assert!(!message.contains("\"K-10\""), "{message}");
+        assert!(message.contains("and 15 more"), "{message}");
     }
 
     #[test]
