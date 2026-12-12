@@ -835,10 +835,11 @@ mod tests {
             assert_eq!(mode & 0o777, 0o600, "a file of secrets was written world-readable");
         }
         #[cfg(windows)]
-        assert!(
-            prick_exec::winsec::is_restricted_to_current_user(&path).expect("read the DACL"),
-            "a file of secrets was left with an inherited ACL"
-        );
+        {
+            let restricted =
+                prick_exec::winsec::is_restricted_to_current_user(&path).expect("read the DACL");
+            assert!(restricted, "a file of secrets was left with an inherited ACL");
+        }
     }
 
     #[test]
