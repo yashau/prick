@@ -29,6 +29,13 @@ Doc tests get their own pass because nextest cannot run them. The action and the
 MCP server run under plain Node rather than workerd, so they use `node:test`
 rather than the Worker pool.
 
+`mise run test:rust:system-proxy` runs one test that `test:rust` skips:
+on Windows, it writes a proxy into the signed-in user's Internet Options
+and checks that a request goes through it. It puts the previous settings
+back when it finishes, but every program reads that setting while it runs,
+so CI's Windows job runs it and a contributor runs it by choice. On Linux and
+macOS the task finds no test and fails.
+
 ## The OpenAPI document cannot go stale
 
 ```bash
