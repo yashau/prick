@@ -52,7 +52,7 @@ export function validate<T extends ZodType, Target extends keyof ValidationTarge
   // (which has to stay generic over `Target` so a route can validate `json`,
   // `query` and `param` through the same helper) does not reproduce them
   // exactly. Behaviour is unaffected: the hook below is what runs.
-  return zValidator(target, schema, (result) => {
+  const zod = zValidator(target, schema, (result) => {
     if (result.success) return;
 
     throw new ValidationError(
@@ -65,6 +65,47 @@ export function validate<T extends ZodType, Target extends keyof ValidationTarge
     string,
     { in: { [K in Target]: z.input<T> }; out: { [K in Target]: z.output<T> } }
   >;
+  if (target !== "json") return zod;
+
+  /*
+   * AN OWN `__proto__` KEY IS REFUSED, NOT DROPPED.
+   *
+   * zod strips an own `__proto__` key from every object and record it parses,
+   * deliberately, so a batch setting `__proto__` -- a valid key name -- would
+   * answer 200 with that key silently missing. The body is read first (Hono
+   * caches it, so the validator reads the same parse) and refused by path.
+   * `:import` parses its own content and keeps the key, so the hint names it.
+   */
+  return async (c, next) => {
+    const body: unknown = await c.req.json().catch(() => undefined);
+    const path = protoKeyPath(body);
+    if (path !== null) {
+      throw new ValidationError(
+        "The request body carries a `__proto__` key, which this API's JSON parsing cannot keep.",
+        [{ path, message: "a `__proto__` key cannot be sent in a JSON body" }],
+        "Send a secret named `__proto__` through `secrets:import` (a .env or JSON document), which keeps it.",
+      );
+    }
+    return zod(c, next);
+  };
+}
+
+/** The dotted path of the first own `__proto__` key in a JSON value, if any. */
+function protoKeyPath(value: unknown, path: string[] = []): string | null {
+  if (Array.isArray(value)) {
+    for (const [index, item] of value.entries()) {
+      const found = protoKeyPath(item, [...path, String(index)]);
+      if (found !== null) return found;
+    }
+    return null;
+  }
+  if (value === null || typeof value !== "object") return null;
+  if (Object.hasOwn(value, "__proto__")) return [...path, "__proto__"].join(".");
+  for (const [key, item] of Object.entries(value)) {
+    const found = protoKeyPath(item, [...path, key]);
+    if (found !== null) return found;
+  }
+  return null;
 }
 
 function describeTarget(target: keyof ValidationTargets): string {
