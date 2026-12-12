@@ -587,6 +587,10 @@ run = "cargo audit --deny warnings"
 [tasks."audit:fuzz"]
 description = "RustSec advisories against fuzz/Cargo.lock"
 run = "cargo audit --deny warnings --file fuzz/Cargo.lock"
+# Both audits fetch into the one advisory database under ~/.cargo and hold its
+# lock while they do. Run side by side, the second waits on the first and says
+# so with a warning; in sequence each finds the database free.
+wait_for = ["audit:rust"]
 
 [tasks."audit:js"]
 description = "npm advisories against the pnpm lockfile"
