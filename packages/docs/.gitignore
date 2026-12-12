@@ -2,3 +2,6 @@
 # repository root, so it does not cover this one.
 dist/
 .astro/
+
+# Nimbus build state (search index staging, derived assets).
+.nimbus/

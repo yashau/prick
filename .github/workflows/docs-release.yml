@@ -172,6 +172,10 @@ jobs:
             echo "::error::${dist}/pagefind is missing. Site search would be dead on arrival."
             exit 1
           fi
+          if [ ! -s "$dist/llms.txt" ] || [ ! -f "$dist/index.md" ]; then
+            echo "::error::${dist}/llms.txt or ${dist}/index.md is missing. The site's Markdown for agents would be absent."
+            exit 1
+          fi
           echo "pages=${pages}" >> "$GITHUB_OUTPUT"
 
       # `cf deploy dist` turns the verified `dist/` into assets-only Build Output

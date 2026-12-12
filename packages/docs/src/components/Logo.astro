@@ -1,0 +1,14 @@
+---
+/* The prick mark, inline, beside the site title in the header and the mobile
+   sidebar. It is the same file as the favicon, `src/assets/logo.svg`, and keeps
+   its own colours: the mark is legible on both themes, so it does not take the
+   text colour. Callers give it a box; the drawing keeps its ratio inside it. */
+import LogoMark from "../assets/logo.svg";
+
+interface Props {
+  class?: string;
+}
+const { class: cls = "h-5 w-8" } = Astro.props;
+---
+
+<LogoMark class={cls} aria-hidden="true" />

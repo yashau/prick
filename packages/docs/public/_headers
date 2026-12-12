@@ -48,9 +48,9 @@
   #                'wasm-unsafe-eval'  Pagefind compiles a WebAssembly index
   #                                    (dist/pagefind/wasm.*.pagefind)
   #   style-src    'self' 'unsafe-inline'
-  #                                    ~300 inline style attributes per page
-  #                                    from Starlight components and Expressive
-  #                                    Code; see astro.config.ts
+  #                                    about fifty inline style attributes per
+  #                                    page (syntax highlighting, the table of
+  #                                    contents, the logo); see astro.config.ts
   #   worker-src   'self'              Pagefind runs its search in
   #                                    /pagefind/pagefind-worker.js. It builds
   #                                    the Worker from a same-origin URL, never
@@ -58,17 +58,18 @@
   #   connect-src  'self'              Pagefind fetches its index shards and
   #                                    result fragments
   #   img-src      'self' data:        data: covers small assets Astro inlines
-  #   font-src     'self'              the build currently ships no webfonts;
-  #                                    'self' keeps a future one working without
-  #                                    reopening this file
+  #   font-src     'self'              Inter and JetBrains Mono, self-hosted
+  #                                    under /_astro/. astro.config.ts keeps Vite
+  #                                    from inlining a font as a data: URL.
   #
   # ON 'unsafe-inline' FOR SCRIPTS -- a deliberate, bounded decision:
-  # Starlight runs a handful of inline scripts before paint (restoring the
-  # dark/light choice and the sidebar scroll position) precisely so the page
-  # does not flash. Their hashes differ per page, and this file serves one
-  # static header set for every path, so per-page hashes cannot be expressed
-  # here. Astro can emit them as a <meta> policy instead -- and that path was
-  # tried and rejected because the same mechanism breaks every inline style
+  # The layouts run two inline scripts before paint, restoring the dark/light
+  # choice and the sidebar's scroll position, precisely so the page does not
+  # flash. They are the same on every page today, so two hashes could name
+  # them -- but a hash written into this static file goes stale without a
+  # sound the next time the starter's layout or Nimbus changes them, and the
+  # browser then blocks them. Astro can emit hashes as a <meta> policy that
+  # follows the build instead, and that path breaks every inline style
   # attribute on the site (the reasoning is recorded in astro.config.ts).
   #
   # What that concession costs is bounded by what this site is: no
@@ -85,3 +86,8 @@
   # client-side.
   # ---------------------------------------------------------------------------
   Content-Security-Policy: default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'
+
+# Hashed build files never change: their name is a hash of their content, so a
+# new build writes new names. Browsers keep them for a year without asking again.
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable

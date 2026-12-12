@@ -165,6 +165,14 @@ overrides:
   #     are ESM.
   "css-what@<8.1.0": "8.1.0"
 
+  #   cross-spawn <7.1.1 -- the advisory audit:js reports for 7.0.6
+  #     @cloudflare/nimbus-docs (the docs site) pins `cross-spawn` to exactly
+  #     7.0.6 in its latest release, 0.20.2; it spawns git and the Pagefind
+  #     binary with it at build time. The rest of the graph already resolves
+  #     7.1.2, so this collapses Nimbus's copy onto that one. 7.1.x keeps 7.0's
+  #     API. Delete it once Nimbus depends on a patched release.
+  "cross-spawn@<7.1.1": "7.1.2"
+
   # Not an advisory: a pre-release kept out of the graph. `@napi-rs/wasm-runtime`
   # lists `@emnapi/core` and `@emnapi/runtime` as peers whose ranges admit both
   # `^1.7.1` and a 2.0.0 beta, and peer auto-install resolves the beta. Under

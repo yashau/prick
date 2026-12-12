@@ -4,7 +4,7 @@
 // tests never touch a ref, never invoke gh and never open a terminal.
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test, { describe } from 'node:test';
@@ -159,6 +159,62 @@ describe('the hostname', () => {
     const config = repoFile('packages', 'docs', 'cloudflare.config.ts');
     assert.match(config, /^\s*workersDev: false,$/m);
     assert.match(config, /^\s*previewUrls: false,$/m);
+  });
+});
+
+describe('the content', () => {
+  const docsSource = () => repoFile('packages', 'docs', 'docs-source.ts');
+  const contentConfig = () => repoFile('packages', 'docs', 'src', 'content.config.ts');
+  const constant = (name) => {
+    const found = new RegExp(`export const ${name} = "([^"]+)";`).exec(docsSource());
+    assert.ok(found, `docs-source.ts must export ${name} as a string literal`);
+    return found[1];
+  };
+
+  // Nimbus reads content.config.ts as text to find where the pages are, so the
+  // loader's base and pattern are literals there, restating docs-source.ts.
+  test('the loader reads the folder and pattern docs-source.ts names', () => {
+    const glob = /glob\(\{ base: "([^"]+)", pattern: "([^"]+)" \}\)/.exec(contentConfig());
+    assert.ok(glob, 'content.config.ts must call glob() with literal base and pattern');
+    assert.equal(glob[1], constant('DOCS_BASE'));
+    assert.equal(glob[2], constant('DOCS_PATTERN'));
+  });
+
+  // The loader reads .mdx only: callouts render only in MDX, so a .md page
+  // would publish with every `:::note` as literal text. One fails here instead
+  // of being left out of the site without a word.
+  test('every page under docs/ is .mdx', () => {
+    const docs = path.join(import.meta.dirname, '..', 'docs');
+    const md = readdirSync(docs, { recursive: true }).filter((file) =>
+      String(file).endsWith('.md'),
+    );
+    assert.deepEqual(md, []);
+  });
+});
+
+describe('what the site publishes', () => {
+  // No generated social cards: no route that draws one.
+  test('there is no OG image route', () => {
+    const pages = readdirSync(
+      path.join(import.meta.dirname, '..', 'packages', 'docs', 'src', 'pages'),
+    );
+    assert.deepEqual(
+      pages.filter((name) => name.startsWith('og')),
+      [],
+    );
+  });
+
+  test('robots.txt allows training, search and AI input, stated in docs-source.ts', () => {
+    const source = repoFile('packages', 'docs', 'docs-source.ts');
+    const block = /export const CONTENT_SIGNALS = \{([^}]*)\}/.exec(source);
+    assert.ok(block, 'docs-source.ts must state CONTENT_SIGNALS');
+    assert.match(block[1], /"ai-train": "yes"/);
+    assert.match(block[1], /search: "yes"/);
+    assert.match(block[1], /"ai-input": "yes"/);
+    assert.match(
+      repoFile('packages', 'docs', 'src', 'pages', 'robots.txt.ts'),
+      /Content-Signal: \$\{contentSignalLine\(\)\}/,
+    );
   });
 });
 

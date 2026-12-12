@@ -189,7 +189,7 @@ wait_for = ["bootstrap:js"]
 # LINT — pure fan-out, every leaf individually runnable
 # ---------------------------------------------------------------------------
 [tasks.lint]
-description = "Every linter: clippy, oxlint, svelte-check, astro check, actionlint, zizmor, pinact, typos, file size, fuzz lock"
+description = "Every linter: clippy, oxlint, svelte-check, astro check, nimbus-docs lint, actionlint, zizmor, pinact, typos, file size, fuzz lock"
 depends = [
   "lint:rust",
   "lint:fuzz",
@@ -239,9 +239,12 @@ run = "pnpm --dir packages/app run typecheck"
 wait_for = ["bootstrap:js", "typecheck"]
 
 [tasks."lint:docs"]
-description = "astro check — the docs site renders docs/, so it must build with it"
+description = "astro check and nimbus-docs lint — the docs site renders docs/, so it must build with it"
 # Delegated to the package script for the same reason as lint:svelte: it is the
-# one definition of what checking this package means.
+# one definition of what checking this package means. `astro check` type-checks
+# the site; `nimbus-docs lint` checks every page under docs/ against the rules
+# set in packages/docs/astro.config.ts (frontmatter shape, internal links that
+# resolve to a published page).
 #
 # `packages/docs` is a RENDERER. `DOCS_BASE = "../../docs"` in its
 # docs-source.ts points the Astro loader at the repository's own `docs/`
@@ -259,7 +262,7 @@ description = "astro check — the docs site renders docs/, so it must build wit
 # at once race on that rename, and the loser fails with an ENOENT from
 # `MutableDataStore` naming a `.tmp` path the other process already moved --
 # which reads as a broken docs build rather than as two copies of one check.
-run = "pnpm --dir packages/docs run typecheck"
+run = "pnpm --dir packages/docs run lint"
 wait_for = ["bootstrap:js", "typecheck"]
 
 [tasks."lint:loc"]
