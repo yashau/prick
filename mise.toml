@@ -322,7 +322,11 @@ run = "actionlint"
 
 [tasks."lint:zizmor"]
 description = "zizmor static analysis of the workflows"
-run = "zizmor .github/workflows"
+# Offline, stated rather than inherited. The online audits need the network
+# and a GitHub token, so with them the same workflows could get one verdict on
+# a machine that has a token and another in CI, which passes none to this
+# step. Offline, the verdict is a function of the workflow files alone.
+run = "zizmor --offline .github/workflows"
 
 [tasks."lint:pinact"]
 description = "Assert every action is pinned to a 40-char SHA"
@@ -593,6 +597,10 @@ run = "cargo audit --deny warnings"
 [tasks."audit:fuzz"]
 description = "RustSec advisories against fuzz/Cargo.lock"
 run = "cargo audit --deny warnings --file fuzz/Cargo.lock"
+# Both audits fetch into the one advisory database under ~/.cargo and hold its
+# lock while they do. Run side by side, the second waits on the first and says
+# so with a warning; in sequence each finds the database free.
+wait_for = ["audit:rust"]
 
 [tasks."audit:js"]
 description = "npm advisories against the pnpm lockfile"
