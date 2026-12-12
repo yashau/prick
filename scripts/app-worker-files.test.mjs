@@ -5,16 +5,16 @@
 
 import assert from 'node:assert/strict';
 import {
-  lstatSync,
+  constants,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
-  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { open } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, test } from 'node:test';
@@ -31,14 +31,33 @@ afterEach(() => {
 
 const posix = process.platform !== 'win32';
 
+/**
+ * Open `path` once, refusing to follow a symlink (`O_NOFOLLOW` fails with
+ * ELOOP on one), and read its type, mode and contents through that one
+ * descriptor -- so what is asserted is the file that was opened, not whatever
+ * the path names a moment later.
+ *
+ * @param {string} path
+ */
+async function openNoFollow(path) {
+  const handle = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+  try {
+    const stat = await handle.stat();
+    return { isFile: stat.isFile(), mode: stat.mode & 0o777, text: await handle.readFile('utf8') };
+  } finally {
+    await handle.close();
+  }
+}
+
 describe('syncOwnerOnlyCopy', () => {
   test('copies the source, owner-only', async () => {
     writeFileSync(join(dir, 'src'), 'MASTER_KEY="k"\n');
     const target = join(dir, 'out', 'nested', '.dev.vars');
 
     assert.equal(await syncOwnerOnlyCopy(join(dir, 'src'), target), 'copied');
-    assert.equal(readFileSync(target, 'utf8'), 'MASTER_KEY="k"\n');
-    if (posix) assert.equal(statSync(target).mode & 0o777, 0o600);
+    const copy = await openNoFollow(target);
+    assert.equal(copy.text, 'MASTER_KEY="k"\n');
+    if (posix) assert.equal(copy.mode, 0o600);
   });
 
   test('replaces a symlink at the target instead of writing through it', async () => {
@@ -49,8 +68,10 @@ describe('syncOwnerOnlyCopy', () => {
 
     await syncOwnerOnlyCopy(join(dir, 'src'), target);
 
-    assert.equal(lstatSync(target).isSymbolicLink(), false);
-    assert.equal(readFileSync(target, 'utf8'), 'secret');
+    // Opened without following links: a symlink still standing here is ELOOP.
+    const copy = await openNoFollow(target);
+    assert.equal(copy.isFile, true);
+    assert.equal(copy.text, 'secret');
     assert.equal(readFileSync(join(dir, 'elsewhere'), 'utf8'), 'untouched');
   });
 
@@ -69,7 +90,7 @@ describe('syncOwnerOnlyCopy', () => {
     writeFileSync(target, 'left over');
 
     assert.equal(await syncOwnerOnlyCopy(join(dir, 'missing'), target), 'removed');
-    assert.throws(() => statSync(target), { code: 'ENOENT' });
+    await assert.rejects(openNoFollow(target), { code: 'ENOENT' });
   });
 
   test('is a no-op when neither exists', async () => {
