@@ -127,20 +127,15 @@ catalog:
 # onto that copy rather than adding one. A target that is not must itself be
 # older than the `minimumReleaseAge` cooldown above, because an override is
 # not held back by it.
-#
-#   esbuild <=0.24.2 -- GHSA-67mh-4wv8-2f99
-#     The development server answers every origin with
-#     `Access-Control-Allow-Origin: *`, so any page the developer happens to
-#     have open can read what it serves. Dev-only, and we never start that
-#     server -- it arrives four levels down, through
-#     `drizzle-kit -> @esbuild-kit/esm-loader -> @esbuild-kit/core-utils`, which
-#     pins `~0.18.20`. The `@esbuild-kit/*` packages are deprecated in favour of
-#     `tsx` and will not be released again, so the pin is permanent and only an
-#     override moves it. drizzle-kit's own direct dependency is already 0.25.12;
-#     this collapses the stale second copy onto it.
 # -----------------------------------------------------------------------------
 overrides:
-  "esbuild@<0.25.0": "0.25.12"
+  # Not an advisory: a dependency nothing loads. drizzle-kit declares
+  # `@esbuild-kit/esm-loader` in every release up to its latest, 0.31.11, but
+  # bundles the tsx loader it reads `drizzle.config.ts` with, and its code never
+  # imports the package. esm-loader and the core-utils under it are deprecated
+  # in favour of tsx and will not be released again; removing the edge drops
+  # both, and the esbuild 0.18 they pinned, from the graph.
+  "drizzle-kit>@esbuild-kit/esm-loader": "-"
 
   #   css-what <8.1.0 -- GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff,
   #   GHSA-4x64-245j-54h4
