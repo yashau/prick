@@ -374,7 +374,7 @@ describe("a rekeyed row", () => {
 });
 
 // ---------------------------------------------------------------------------
-// The property `docs/contributing/testing.md` asks for, stated in one test
+// The property `docs/contributing/testing.mdx` asks for, stated in one test
 // ---------------------------------------------------------------------------
 
 describe("rekey correctness", () => {

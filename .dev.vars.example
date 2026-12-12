@@ -8,7 +8,7 @@
 # `packages/app/`, when `vite dev` runs it. Both paths are gitignored; this
 # example is the one exception.
 #
-# See docs/reference/configuration.md for what each of these does.
+# See docs/reference/configuration.mdx for what each of these does.
 
 # Base64 of exactly 32 bytes. Generate one with:
 #

@@ -64,7 +64,7 @@ Out of scope:
 Please do not report these:
 
 - **`MASTER_KEY` is a plain Worker secret, not Secrets Store.** Deliberate. See
-  `docs/reference/configuration.md`.
+  `docs/reference/configuration.mdx`.
 - **`BOOTSTRAP_ADMINS` is a plaintext `vars` list.** Deliberate: it anchors
   bootstrap to the same authority that deploys the Worker, which is strictly
   greater than any grant it can create.
