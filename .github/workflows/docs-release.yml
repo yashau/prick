@@ -48,6 +48,12 @@ env:
   # The version is derived from the tag, in UTC like everything else.
   TZ: UTC
 
+  # The branch name actions/checkout's `git init` gives, set through git's own
+  # environment config so the init prints no hint; see ci.yml.
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
+
 defaults:
   run:
     shell: bash

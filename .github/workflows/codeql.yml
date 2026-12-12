@@ -19,6 +19,13 @@ on:
 permissions:
   contents: read
 
+# The branch name actions/checkout's `git init` gives, set through git's own
+# environment config so the init prints no hint; see ci.yml.
+env:
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
+
 concurrency:
   group: codeql-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}

@@ -67,6 +67,16 @@ env:
   # A runner defaulting to anything else would make them disagree with release.
   TZ: UTC
 
+  # The branch name `git init` gives a new repository. actions/checkout starts
+  # every job with a `git init`, and git with no `init.defaultBranch` set prints
+  # a ten-line hint about choosing one. These three variables are git's own way
+  # to set a config key from the environment (git-config(1), GIT_CONFIG_COUNT),
+  # so the setting reaches that init without a step that writes ~/.gitconfig.
+  # The name itself is never used: checkout moves to the commit it fetched.
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
+
 # Windows runners default to PowerShell. Pinning bash everywhere means a step
 # body behaves identically on all three operating systems.
 defaults:
