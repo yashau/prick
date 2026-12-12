@@ -38,6 +38,13 @@ lockfile = true
 # from this file or they do not come at all.
 not_found_auto_install = false
 
+[settings.cargo]
+# How the cargo backend installs a crate when cargo-binstall is absent: from a
+# release binary mise finds itself (true) or with `cargo install` (false). Its
+# only tool here, cargo-fuzz, builds from crates.io source (see TOOLS), and
+# naming the choice keeps mise 2027.1 from warning that the default will change.
+binstall_native = false
+
 [settings.task]
 # Prefix each line with the task name so parallel fan-out stays readable.
 # (`task_output` at the top level is deprecated since mise 2026.8; the nested
@@ -93,15 +100,19 @@ rust = [
 
 # cargo-auditable embeds the dependency list inside the binary so
 # `cargo audit bin ./prk` works on a shipped artefact with no side-car SBOM.
-# It has no aqua package; the cargo backend uses cargo-binstall by default, so
-# this still resolves to a prebuilt release binary rather than a source build.
-"cargo:cargo-auditable" = "0.7.8"
+# It has no aqua package. The github backend takes the project's release
+# binary for each platform, and mise.lock records its checksum, which matches
+# the `.sha256` the project publishes beside each archive. It builds every
+# release binary, so it is a verified download rather than a source build.
+"github:rust-secure-code/cargo-auditable" = "0.7.8"
 
-# cargo-fuzz drives the libFuzzer targets in fuzz/. No aqua package either, so
-# it comes the same way as cargo-auditable: a prebuilt release binary where the
-# project publishes one, a source build where it does not. It runs on the
-# pinned nightly above -- see the FUZZ section -- rather than a toolchain of its
-# own.
+# cargo-fuzz drives the libFuzzer targets in fuzz/. It has no aqua package, and
+# its releases carry no aarch64 binaries and no checksums file, so the cargo
+# backend builds it from crates.io source, whose checksum cargo verifies. That
+# build ends with cargo's "be sure to add .../bin to your PATH": mise installs
+# into a directory of its own and puts it on PATH itself, after cargo exits. It
+# runs on the pinned nightly above -- see the FUZZ section -- rather than a
+# toolchain of its own.
 "cargo:cargo-fuzz" = "0.13.2"
 
 # ---------------------------------------------------------------------------
@@ -131,6 +142,9 @@ depends = ["bootstrap:js", "bootstrap:hooks"]
 
 [tasks."bootstrap:js"]
 description = "Install the pnpm workspace from the lockfile"
+# The install also runs packages/app's `prepare` script, `svelte-kit sync`,
+# which generates the `$app/tsconfig` the app's tsconfig extends. Vitest and
+# vite read that tsconfig too, so every JS task can rely on it after this one.
 run = "pnpm install --frozen-lockfile"
 sources = [
   "package.json",
@@ -322,7 +336,11 @@ run = "actionlint"
 
 [tasks."lint:zizmor"]
 description = "zizmor static analysis of the workflows"
-run = "zizmor .github/workflows"
+# Offline, stated rather than inherited. The online audits need the network
+# and a GitHub token, so with them the same workflows could get one verdict on
+# a machine that has a token and another in CI, which passes none to this
+# step. Offline, the verdict is a function of the workflow files alone.
+run = "zizmor --offline .github/workflows"
 
 [tasks."lint:pinact"]
 description = "Assert every action is pinned to a 40-char SHA"
@@ -362,6 +380,16 @@ depends = [
 [tasks."test:rust"]
 description = "cargo nextest over the workspace"
 run = "cargo nextest run --workspace --all-features --locked"
+
+[tasks."test:rust:system-proxy"]
+description = "Windows only: a client follows the Internet Options proxy (changes that setting while it runs)"
+# Ignored by `test:rust` because it writes the signed-in user's proxy into the
+# registry and puts it back afterwards; CI's Windows job runs it here. The test
+# file compiles to nothing elsewhere, and nextest fails a run that finds no
+# test, so this task fails on Linux and macOS rather than passing vacuously.
+# `--all-features` matches `test:rust`, so after it this reuses its build
+# instead of compiling the dependency tree a second time.
+run = "cargo nextest run --package prick-api --test windows_system_proxy --run-ignored only --all-features --locked"
 
 [tasks."test:doc"]
 description = "Doc tests — nextest cannot run these, so they need their own pass"
@@ -453,6 +481,12 @@ flag "--seconds <seconds>" default="600" help="How long to run it"
 '''
 tools = { rust = "nightly-2026-12-07" }
 run = "node scripts/fuzz.mjs --seconds {{ usage.seconds }} {{ usage.target }}"
+
+[tasks."fuzz:minimize"]
+description = "Shrink every working corpus in fuzz/corpus/ to the inputs that cover the same code"
+# CI's nightly run does this before it caches the corpus; see scripts/fuzz.mjs.
+tools = { rust = "nightly-2026-12-07" }
+run = "node scripts/fuzz.mjs --minimize"
 
 # ---------------------------------------------------------------------------
 # DEV / E2E
@@ -583,6 +617,10 @@ run = "cargo audit --deny warnings"
 [tasks."audit:fuzz"]
 description = "RustSec advisories against fuzz/Cargo.lock"
 run = "cargo audit --deny warnings --file fuzz/Cargo.lock"
+# Both audits fetch into the one advisory database under ~/.cargo and hold its
+# lock while they do. Run side by side, the second waits on the first and says
+# so with a warning; in sequence each finds the database free.
+wait_for = ["audit:rust"]
 
 [tasks."audit:js"]
 description = "npm advisories against the pnpm lockfile"

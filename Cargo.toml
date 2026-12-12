@@ -97,7 +97,17 @@ toml = "1"
 
 libc = "0.2"
 which = "8"
-windows-sys = "0.101"
+# One windows-sys and one windows-link in the Windows tree, held by these two
+# pins. tokio, mio, socket2, rpassword, jni and rustls-platform-verifier all cap
+# windows-sys below 0.62, so prick-exec takes the 0.61 line they share.
+# hyper-util's windows-registry, which reads the WinINet proxy settings, accepts
+# anything up to 0.101, and its 0.101 brings windows-link 0.101 beside the 0.2
+# that windows-sys 0.61 uses; prick-api holds it to 0.6.1, the newest release
+# on windows-link 0.2. Both pins go once those crates allow windows-sys 0.62 or
+# later. `deny.toml` refuses a second version of either crate, so neither can
+# drift back in unnoticed.
+windows-sys = "0.61"
+windows-registry = "=0.6.1"
 
 # dev-only
 # reqwest's own request/response types are built from `http`, so a test can hand

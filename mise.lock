@@ -284,11 +284,6 @@ url = "https://github.com/zizmorcore/zizmor/releases/download/v1.33.1/zizmor-x86
 url_api = "https://api.github.com/repos/zizmorcore/zizmor/releases/assets/780655954"
 provenance = "github-attestations"
 
-[[tools."cargo:cargo-auditable"]]
-version = "0.7.8"
-backend = "cargo:cargo-auditable"
-specifiers = ["0.7.8"]
-
 [[tools."cargo:cargo-fuzz"]]
 version = "0.13.2"
 backend = "cargo:cargo-fuzz"
@@ -322,6 +317,35 @@ checksum = "sha256:c21ac4963a53db2429740608df996ee97a29db91664b5b5fedccbe06ba856
 checksum_source = "mise-versions"
 url = "https://github.com/oasdiff/oasdiff/releases/download/v1.42.0/oasdiff_1.42.0_windows_amd64.tar.gz"
 url_api = "https://api.github.com/repos/oasdiff/oasdiff/releases/assets/834122860"
+
+[[tools."github:rust-secure-code/cargo-auditable"]]
+version = "0.7.8"
+backend = "github:rust-secure-code/cargo-auditable"
+specifiers = ["0.7.8"]
+
+[tools."github:rust-secure-code/cargo-auditable"."platforms.linux-arm64"]
+checksum = "sha256:a5c316bafde3585b85c55c568dbb9153f144f7dbbaa6c663c2a9037e3df66fe9"
+checksum_source = "mise-versions"
+url = "https://github.com/rust-secure-code/cargo-auditable/releases/download/v0.7.8/cargo-auditable-aarch64-unknown-linux-gnu.tar.xz"
+url_api = "https://api.github.com/repos/rust-secure-code/cargo-auditable/releases/assets/791353013"
+
+[tools."github:rust-secure-code/cargo-auditable"."platforms.linux-x64"]
+checksum = "sha256:b45933cd4e6ad7be0b70bf62de81efd7ff33c6d254bfba059137aa0a6a9b6783"
+checksum_source = "mise-versions"
+url = "https://github.com/rust-secure-code/cargo-auditable/releases/download/v0.7.8/cargo-auditable-x86_64-unknown-linux-gnu.tar.xz"
+url_api = "https://api.github.com/repos/rust-secure-code/cargo-auditable/releases/assets/791353110"
+
+[tools."github:rust-secure-code/cargo-auditable"."platforms.macos-arm64"]
+checksum = "sha256:1bbebe331e6e3f97e9dbfdf9394b2604c725b80aafa66c5c991b89478f92f3c7"
+checksum_source = "mise-versions"
+url = "https://github.com/rust-secure-code/cargo-auditable/releases/download/v0.7.8/cargo-auditable-aarch64-apple-darwin.tar.xz"
+url_api = "https://api.github.com/repos/rust-secure-code/cargo-auditable/releases/assets/791353023"
+
+[tools."github:rust-secure-code/cargo-auditable"."platforms.windows-x64"]
+checksum = "sha256:c6c104a0f9d9ca84d907eff894a07ac8d21072fd30b243b989849548da46904f"
+checksum_source = "mise-versions"
+url = "https://github.com/rust-secure-code/cargo-auditable/releases/download/v0.7.8/cargo-auditable-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/rust-secure-code/cargo-auditable/releases/assets/791353105"
 
 [[tools.node]]
 version = "26.15.0"

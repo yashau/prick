@@ -8,7 +8,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
-import { DEFAULT_SECONDS, UNIT_TIMEOUT_SECONDS, fuzzArgs, listTargets, main } from './fuzz.mjs';
+import {
+  DEFAULT_SECONDS,
+  UNIT_TIMEOUT_SECONDS,
+  fuzzArgs,
+  listTargets,
+  main,
+  mergeArgs,
+  mergeDir,
+} from './fuzz.mjs';
 
 let root;
 
@@ -157,6 +165,144 @@ describe('main', () => {
         err.some((line) => line.includes('PRICK_FUZZ_SECONDS')),
         err.join('\n'),
       );
+    }
+  });
+});
+
+/**
+ * Runs `main` in --minimize mode over a fake filesystem. `corpora` maps each
+ * target that has a working corpus to its file count; a successful fake merge
+ * leaves `merged` files in the fresh directory.
+ *
+ * @param {string[]} argv
+ * @param {{ corpora?: Record<string, number>, failing?: string[], merged?: number }} [fake]
+ */
+function runMinimize(argv, { corpora = {}, failing = [], merged = 2 } = {}) {
+  /** @type {Map<string, number>} directory -> file count */
+  const dirs = new Map(
+    Object.entries(corpora).map(([target, files]) => [join(root, 'fuzz', 'corpus', target), files]),
+  );
+  /** @type {string[][]} */
+  const calls = [];
+  /** @type {string[]} */
+  const events = [];
+  /** @type {string[]} */
+  const out = [];
+  /** @type {string[]} */
+  const err = [];
+  const code = main(argv, {
+    root,
+    env: {},
+    run: (program, args) => {
+      calls.push([program, ...args]);
+      if (failing.includes(args[2])) return 1;
+      dirs.set(join(root, args[3]), merged);
+      return 0;
+    },
+    makeDir: (dir) => {
+      events.push(`make ${dir}`);
+      dirs.set(dir, 0);
+    },
+    exists: (dir) => dirs.has(dir),
+    removeDir: (dir) => {
+      events.push(`remove ${dir}`);
+      dirs.delete(dir);
+    },
+    rename: (from, to) => {
+      events.push(`rename ${from} -> ${to}`);
+      dirs.set(to, dirs.get(from) ?? 0);
+      dirs.delete(from);
+    },
+    measure: (dir) => ({ files: dirs.get(dir) ?? 0, bytes: (dirs.get(dir) ?? 0) * 10 }),
+    log: (line) => out.push(line),
+    logErr: (line) => err.push(line),
+  });
+  return { code, calls, events, dirs, out, err };
+}
+
+describe('mergeArgs', () => {
+  it('merges the working corpus into the fresh directory, which comes first so libFuzzer writes there', () => {
+    assert.deepEqual(mergeArgs('render'), [
+      'fuzz',
+      'run',
+      'render',
+      mergeDir('render'),
+      join('fuzz', 'corpus', 'render'),
+      '--',
+      '-merge=1',
+      `-timeout=${String(UNIT_TIMEOUT_SECONDS)}`,
+    ]);
+  });
+
+  it('keeps the fresh directory inside the git-ignored fuzz/corpus/, apart from every corpus', () => {
+    assert.equal(mergeDir('render'), join('fuzz', 'corpus', 'render.min'));
+    assert.notEqual(mergeDir('render'), join('fuzz', 'corpus', 'render'));
+  });
+});
+
+describe('main --minimize', () => {
+  it('replaces each working corpus with its merge and reports both sizes', () => {
+    const { code, calls, dirs, out } = runMinimize(['--minimize'], {
+      corpora: { calver: 40, dotenv: 7, render: 900 },
+      merged: 3,
+    });
+    assert.equal(code, 0);
+    assert.deepEqual(calls, [
+      ['cargo', ...mergeArgs('calver')],
+      ['cargo', ...mergeArgs('dotenv')],
+      ['cargo', ...mergeArgs('render')],
+    ]);
+    for (const target of ['calver', 'dotenv', 'render']) {
+      assert.equal(dirs.get(join(root, 'fuzz', 'corpus', target)), 3, target);
+      assert.equal(dirs.has(join(root, mergeDir(target))), false, target);
+    }
+    assert.ok(
+      out.includes('fuzz: render corpus 900 files, 9000 bytes -> 3 files, 30 bytes'),
+      out.join('\n'),
+    );
+  });
+
+  it('merges into an empty directory, clearing one an interrupted merge left behind', () => {
+    const { events } = runMinimize(['--minimize', 'dotenv'], { corpora: { dotenv: 7 } });
+    const fresh = join(root, mergeDir('dotenv'));
+    assert.deepEqual(events.slice(0, 2), [`remove ${fresh}`, `make ${fresh}`]);
+  });
+
+  it('keeps a corpus whose merge failed, minimises the rest, and fails naming it', () => {
+    const { code, calls, dirs, err } = runMinimize(['--minimize'], {
+      corpora: { calver: 40, dotenv: 7, render: 900 },
+      failing: ['dotenv'],
+    });
+    assert.equal(code, 1);
+    assert.equal(calls.length, 3, 'a failed merge must not stop the remaining targets');
+    assert.equal(dirs.get(join(root, 'fuzz', 'corpus', 'dotenv')), 7, 'the corpus was lost');
+    assert.equal(dirs.has(join(root, mergeDir('dotenv'))), false, 'the partial merge was left');
+    assert.equal(dirs.get(join(root, 'fuzz', 'corpus', 'render')), 2);
+    assert.ok(
+      err.some((line) => line.includes('1 of 3 failed') && line.includes('dotenv')),
+      err.join('\n'),
+    );
+  });
+
+  it('skips a target with no working corpus without running cargo', () => {
+    const { code, calls, out } = runMinimize(['--minimize'], { corpora: { render: 5 } });
+    assert.equal(code, 0);
+    assert.deepEqual(
+      calls.map((call) => call[3]),
+      ['render'],
+    );
+    assert.ok(out.some((line) => line.includes('calver has no working corpus')));
+  });
+
+  it('refuses --seconds, and an unknown target, before touching anything', () => {
+    for (const argv of [
+      ['--minimize', '--seconds', '60'],
+      ['--minimize', 'nope'],
+    ]) {
+      const { code, calls, events } = runMinimize(argv, { corpora: { render: 5 } });
+      assert.equal(code, 2, argv.join(' '));
+      assert.equal(calls.length, 0, argv.join(' '));
+      assert.deepEqual(events, [], argv.join(' '));
     }
   });
 });
