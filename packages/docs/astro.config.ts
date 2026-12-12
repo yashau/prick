@@ -1,13 +1,15 @@
 import { defineConfig } from "astro/config";
-import starlight from "@astrojs/starlight";
+import tailwindcss from "@tailwindcss/vite";
+import nimbus, { defineConfig as defineNimbusConfig } from "@cloudflare/nimbus-docs";
+import { tableScroll } from "@cloudflare/nimbus-docs/markdown";
 
-import { SITE_TAGLINE, SITE_TITLE, sidebarGroups, warnIfDocsMissing } from "./docs-source";
+import { SITE_TAGLINE, SITE_TITLE, sidebarItems, warnIfDocsMissing } from "./docs-source";
 
 warnIfDocsMissing();
 
-export default defineConfig({
-  // The public docs hostname. Used for canonical URLs, the sitemap and Open
-  // Graph tags.
+const nimbusConfig = defineNimbusConfig({
+  // The public docs hostname. Used for canonical URLs, the sitemap, robots.txt
+  // and the absolute links in llms.txt and every page's Markdown version.
   //
   // This MUST be the hostname that actually serves the site: `domains`
   // in `cloudflare.config.ts` puts the Worker on `docs.getprick.dev` as a custom
@@ -21,6 +23,19 @@ export default defineConfig({
   // never one without the other. scripts/docs.test.mjs asserts they agree.
   site: "https://docs.getprick.dev",
 
+  // `title` is the text beside the mark in the header and the second half of
+  // every `<title>`; see SITE_TITLE in docs-source.ts.
+  title: SITE_TITLE,
+  description: `${SITE_TAGLINE} -- a self-hosted secrets manager that runs on one Cloudflare Worker and a D1 database.`,
+  locale: "en",
+  github: "https://github.com/yashau/prick",
+
+  // The overview page first, then one group per top-level directory of
+  // `docs/` in a fixed order. See docs-source.ts.
+  sidebar: { items: sidebarItems() },
+});
+
+export default defineConfig({
   // ---------------------------------------------------------------------------
   // Fully static. There is no server.
   //
@@ -39,26 +54,30 @@ export default defineConfig({
   // destination: Astro offers no other hook that sees every warning.
   logger: { entrypoint: "./strict-logger.mjs" },
 
+  vite: {
+    // Tailwind 4, which the layouts and components are written in.
+    plugins: [tailwindcss()],
+    // Every asset is a file of its own, never a `data:` URL inlined into the
+    // CSS. Vite inlines anything under 4 KiB by default, which turned one subset
+    // of the code font into a `data:font/woff2` that the `font-src 'self'` in
+    // public/_headers refuses.
+    build: { assetsInlineLimit: 0 },
+  },
+
+  // Hover-prefetch link targets so full-page navigations feel instant without a
+  // client-side router.
+  prefetch: { prefetchAll: true, defaultStrategy: "hover" },
+
   // ---------------------------------------------------------------------------
-  // `security.csp` is deliberately LEFT OFF. This was tried, measured, and
-  // rejected -- do not switch it on without repeating the measurement.
+  // `security.csp` is deliberately LEFT OFF.
   //
   // Astro's CSP support hashes the inline <script> and <style> ELEMENTS it
-  // emits and ships the policy as a <meta> tag. Enabling it here produced
-  // `style-src 'self' <2 hashes>` -- and a single built page carries 299 inline
-  // `style="..."` ATTRIBUTES, from Starlight's own components (`--sl-icon-size`
-  // on every icon) and from Expressive Code's syntax highlighting.
-  //
-  // Hashes do not authorise style attributes; only `'unsafe-inline'` or
-  // `'unsafe-hashes'` does, and both are ignored once a hash-source is present
-  // in the same directive. So the generated policy blocks all 299 of them. That
-  // is not a cosmetic problem: several are `style="display: none;"`, and a
-  // blocked `display: none` fails OPEN -- collapsed menus and the search modal
-  // render permanently visible.
-  //
-  // Astro says as much itself at build time:
-  //   "Shiki syntax highlighting uses inline styles that are not compatible
-  //    with Content Security Policy (CSP)."
+  // emits and ships the policy as a <meta> tag. A built page here also carries
+  // about fifty inline `style="..."` ATTRIBUTES (syntax highlighting, the TOC's
+  // indentation, the logo's colours). Hashes do not authorise style attributes;
+  // only `'unsafe-inline'` or `'unsafe-hashes'` does, and both are ignored once a
+  // hash-source is present in the same directive, so a generated policy would
+  // block every one of them.
   //
   // The policy therefore lives entirely in `public/_headers`, where it is a
   // real header rather than a <meta> tag -- which it has to be anyway, because
@@ -66,53 +85,19 @@ export default defineConfig({
   // ---------------------------------------------------------------------------
 
   integrations: [
-    starlight({
-      title: SITE_TITLE,
-      description: `${SITE_TAGLINE} -- a self-hosted secrets manager that runs on one Cloudflare Worker and a D1 database.`,
-
-      // The mark alone, with Starlight rendering `title` as text beside it.
-      // `lockup.svg` bakes the wordmark into the artwork, which makes the site's
-      // name an image: not selectable, not searchable, and fixed at one colour
-      // in both themes. As text it is none of those things, and it is the same
-      // string the `<title>` is composed from, so the header and the tab cannot
-      // drift apart.
-      //
-      // Both variants point at the same file: the mark is legible on either
-      // background, so a second asset would be a second thing to keep in sync
-      // for no gain.
-      logo: {
-        light: "./src/assets/logo.svg",
-        dark: "./src/assets/logo.svg",
+    nimbus(nimbusConfig, {
+      // Authoring rules, enforced by the build and by `nimbus-docs lint`:
+      // frontmatter must match the content schema, and an internal link must
+      // reach a page the site publishes.
+      rules: {
+        "nimbus/frontmatter-shape": "error",
+        "nimbus/internal-link": "error",
       },
-
-      social: [{ icon: "github", label: "GitHub", href: "https://github.com/yashau/prick" }],
-
-      // Pagefind. Starlight builds the index as part of a static build and
-      // serves it from `/pagefind/`; it is stated explicitly here because it is
-      // a feature this site is required to have, not an implementation detail
-      // that may be silently defaulted away.
-      pagefind: true,
-
-      // The dark/light toggle is Starlight's default and is left on. Stated for
-      // the same reason.
-      // (`defaultProps.themeToggle` does not exist; the control is unconditional.)
-
-      // Edit links are built in `src/routeData.ts`, NOT here. See that file for
-      // why `editLink.baseUrl` cannot be used when content is loaded from
-      // outside `src/content/docs/`.
-      routeMiddleware: "./src/routeData.ts",
-
-      // Autogenerated from the directory structure, in a fixed group order.
-      // Adding a page to an existing directory requires no change here.
-      sidebar: sidebarGroups(),
-
-      // The 404 page is `src/pages/404.astro`. Starlight's built-in route looks
-      // its content up as entry `404` of the docs collection, which here would
-      // mean a `docs/404.mdx`: a documentation page Starlight also renders at
-      // `/404/`, colliding with the route. Without that entry the lookup logs a
-      // warning, and a warning fails this build. `cloudflare.config.ts` points
-      // `notFoundHandling` at the `/404.html` the page produces.
-      disable404Route: true,
+      markdown: {
+        // Wrap wide tables so they scroll instead of overflowing the page
+        // (styled by `.nb-table-scroll` in src/styles/prose.css).
+        hastPlugins: [tableScroll()],
+      },
     }),
   ],
 });

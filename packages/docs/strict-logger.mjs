@@ -9,11 +9,19 @@
  * written, makes the process exit 1. The run is not cut short: every warning
  * still reaches the log, so one failed build names all of them.
  *
+ * A warning also arrives the other way: straight to `console.warn` or
+ * `console.error`, never passing through Astro's logger. Nimbus reports a
+ * sidebar entry that names no directory, or a link it cannot resolve, like
+ * that. So once Astro has created this destination the same count covers both
+ * console methods: each call is printed unchanged and counted. (A
+ * warning through Astro's logger is written to stdout or stderr directly, not
+ * through `console`, so nothing is counted twice.)
+ *
  * Wired in through `logger.entrypoint` in `astro.config.ts`, Astro's supported
  * hook for replacing the log destination. Astro instantiates it more than once --
  * in Node, and again from a copy bundled into the build for prerendering -- and
  * every copy runs in one process, which is why the count lives on `process`
- * rather than in this module.
+ * rather than in this module, and why `console` is wrapped only once.
  *
  * It must stay a `.mjs` file: Astro imports a logger entrypoint without
  * compiling it, and falls back to its default logger if the import fails.
@@ -39,15 +47,23 @@ function state() {
       );
       process.exitCode = 1;
     });
+    for (const method of ["warn", "error"]) {
+      const original = console[method].bind(console);
+      console[method] = (...args) => {
+        counts.warnings += 1;
+        original(...args);
+      };
+    }
   }
   return process[STATE];
 }
 
 export default function strictLogDestination(config) {
   const inner = nodeLogDestination(config);
+  const counts = state();
   return {
     write(event) {
-      if ((LEVELS[event.level] ?? 0) >= LEVELS.warn) state().warnings += 1;
+      if ((LEVELS[event.level] ?? 0) >= LEVELS.warn) counts.warnings += 1;
       inner.write(event);
     },
   };

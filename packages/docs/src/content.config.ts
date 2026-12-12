@@ -1,53 +1,38 @@
 import { defineCollection } from "astro:content";
 import { glob } from "astro/loaders";
-import { docsSchema, i18nSchema } from "@astrojs/starlight/schema";
-
-import { DOCS_BASE, DOCS_PATTERN } from "../docs-source";
+import { z } from "astro/zod";
+import { withNimbusMarkdown } from "@cloudflare/nimbus-docs/content";
+import { defineDocSchema } from "@cloudflare/nimbus-docs/schemas";
 
 /**
  * The `docs` collection is loaded from the repository-root `docs/` directory.
  *
- * WHY NOT `docsLoader()`:
+ * Nimbus's `docsCollection()` reads a folder under `src/content/`, and the pages
+ * here live outside this package, so the collection is assembled from the same
+ * two parts that factory uses: Astro's `glob()` loader over `../../docs`,
+ * wrapped in `withNimbusMarkdown()` so every page gets its Markdown and MDX
+ * versions, its `llms.txt` entry and its search record, and `defineDocSchema()`,
+ * which validates every page's frontmatter and fails the build on a key it
+ * does not know.
  *
- * Starlight ships `docsLoader()` from `@astrojs/starlight/loaders`, and it is
- * the right thing to use when content lives in `src/content/docs/`. It cannot
- * be used here: it computes its own base from the Astro config
- * (`getCollectionPathFromRoot`) and exposes no option to override it -- the
- * only knob it accepts is `generateId`. Verified by reading
- * `node_modules/@astrojs/starlight/loaders.ts` at 0.41.7, not by inference.
+ * Nimbus reads this file without running it to find where each collection's
+ * files are, so `base` and `pattern` stay literal strings: a constant imported
+ * from `docs-source.ts` would hide the folder from it. `scripts/docs.test.mjs`
+ * asserts they match `DOCS_BASE` and `DOCS_PATTERN` there.
  *
- * So we call Astro's `glob()` loader directly with the same extension list and
- * the same underscore-prefix exclusion that `docsLoader()` applies, and pair it
- * with `docsSchema()` -- which is the part that actually matters, since that is
- * what gives every page `title`, `description`, `sidebar`, `tableOfContents`,
- * `editUrl` and the rest of Starlight's frontmatter contract.
- *
- * `base` is resolved by Astro against the project root, so it reads the files
- * where they already are. Nothing is copied and nothing is symlinked.
+ * `base` is resolved by Astro against the project root, so the loader reads
+ * the files where they already are. Nothing is copied and nothing is
+ * symlinked.
  */
 export const collections = {
   docs: defineCollection({
-    loader: glob({ pattern: DOCS_PATTERN, base: DOCS_BASE }),
-    schema: docsSchema(),
-  }),
-
-  /**
-   * The UI strings: one English entry, carrying no overrides.
-   *
-   * Starlight reads `getCollection("i18n")` on every page, whether or not the
-   * site is translated, and Astro logs a warning for a collection that does
-   * not exist or holds nothing. (Starlight mutes `console.warn` around that
-   * call; Astro 7 logs through its own logger destination, which the mute does
-   * not reach.) A warning fails this build, so the collection exists, with the
-   * one locale the site serves.
-   *
-   * The entry is inline rather than `i18nLoader()` because that loader reads
-   * `src/content/i18n/`, and a JSON file there holding `{}` would say nothing
-   * a reader could not learn here. To change a UI string, give it a key below:
-   * `i18nSchema()` lists them, e.g. `{ id: "en", "search.label": "Search" }`.
-   */
-  i18n: defineCollection({
-    loader: () => [{ id: "en" }],
-    schema: i18nSchema(),
+    loader: withNimbusMarkdown(glob({ base: "../../docs", pattern: "**/[^_]*.mdx" })),
+    schema: defineDocSchema({
+      fields: {
+        // `audience: human` marks a page written primarily for people; the
+        // layout shows a "For humans" badge under its title.
+        audience: z.literal("human").optional(),
+      },
+    }),
   }),
 };

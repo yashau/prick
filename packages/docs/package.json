@@ -5,19 +5,27 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build",
+    "build": "astro build && nimbus-docs lint",
     "preview": "cf build && vite preview --config vite.preview.config.ts",
     "typecheck": "astro check",
     "deploy:dry-run": "cf deploy dist --dry-run"
   },
   "dependencies": {
-    "@astrojs/starlight": "^0.43.2",
-    "astro": "^7.4.14"
+    "@cloudflare/nimbus-docs": "0.20.2",
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@iconify-json/ph": "^1.2.2",
+    "@tailwindcss/vite": "^4.3.5",
+    "astro": "^7.4.14",
+    "clsx": "^2.1.1",
+    "tailwind-merge": "^3.7.0",
+    "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@cloudflare/vite-plugin": "catalog:",
     "cf": "catalog:",
+    "pagefind": "^1.6.0",
     "typescript": "catalog:",
     "vite": "catalog:"
   },

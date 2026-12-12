@@ -207,7 +207,7 @@ jobs:
             # Deliberately NOT folded into `js`. `e2e` splices `*js`, so a
             # markdown typo would have queued the browser suite behind it.
             #
-            # The renderer itself and the lockfile are inputs too: a Starlight
+            # The renderer itself and the lockfile are inputs too: a Nimbus
             # or Astro bump changes what the build warns about, and a warning
             # fails `docs:build`.
             docs:

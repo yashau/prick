@@ -152,7 +152,7 @@ export function formatCutSummary(plan) {
     '',
     ...formatPlanSummary(plan),
     '',
-    '  builds    packages/docs (Astro + Starlight) from the docs/ Markdown',
+    '  builds    packages/docs (Astro + Nimbus) from the docs/ Markdown',
     '  deploys   the prick-docs Worker — public, no secrets, no access control',
     `  serves    ${DOCS_URL}`,
     `  releases  a GitHub Release for ${plan.tag}`,
