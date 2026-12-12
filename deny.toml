@@ -71,6 +71,12 @@ deny = [
   # Superseded rustls versions, so a transitive dependency cannot quietly pin
   # the client to an older protocol implementation than the one we audit.
   { name = "rustls", version = "<0.23" },
+
+  # One copy each, held by the windows-sys and windows-registry pins in the
+  # workspace Cargo.toml. A dependency update that brings a second version back
+  # fails here instead of adding to the duplicate warnings.
+  { crate = "windows-sys", deny-multiple-versions = true },
+  { crate = "windows-link", deny-multiple-versions = true },
 ]
 
 # Deliberately NOT banned, despite looking like the sort of thing that should
