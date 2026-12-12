@@ -74,7 +74,9 @@ export function toDotenv(values: Record<string, string>): string {
 
 /** The same environment as sorted, stable JSON. */
 export function toJson(values: Record<string, string>): string {
-  const sorted: Record<string, string> = {};
+  // No prototype: `__proto__` is a valid key name, and on a plain object
+  // assigning it a string changes nothing, so the key would vanish.
+  const sorted: Record<string, string> = Object.create(null) as Record<string, string>;
   for (const key of Object.keys(values).sort()) sorted[key] = values[key] ?? "";
   return `${JSON.stringify(sorted, null, 2)}\n`;
 }
