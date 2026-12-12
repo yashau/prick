@@ -117,15 +117,15 @@ and the RustSec check that reads a built binary's embedded dependency list. You 
 
 ### Local development
 
-| Task                          | Does                                                    |
-| ----------------------------- | ------------------------------------------------------- |
-| `dev`                         | Worker + SvelteKit dev server                           |
-| `demo`                        | A signed-in, seeded copy of the app, for browsing       |
-| `docs:dev`                    | Documentation site with hot reload                      |
-| `docs:build` / `docs:preview` | Build the docs site / build it and serve it as deployed |
-| `openapi`                     | Regenerate `docs/openapi.json` from the Hono router     |
-| `fmt`                         | Format everything in place                              |
-| `clean`                       | Remove build outputs and installed dependencies         |
+| Task                          | Does                                                                                 |
+| ----------------------------- | ------------------------------------------------------------------------------------ |
+| `dev`                         | Worker + SvelteKit dev server                                                        |
+| `demo`                        | A signed-in, seeded copy of the app, for browsing                                    |
+| `docs:dev`                    | Documentation site with hot reload                                                   |
+| `docs:build` / `docs:preview` | Build and check the docs site / the same build and checks, then serve it as deployed |
+| `openapi`                     | Regenerate `docs/openapi.json` from the Hono router                                  |
+| `fmt`                         | Format everything in place                                                           |
+| `clean`                       | Remove build outputs and installed dependencies                                      |
 
 `dev`, `demo`, `docs:dev` and `docs:preview` are servers: they do not exit. Do not block a turn on one.
 

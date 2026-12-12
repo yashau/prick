@@ -763,11 +763,16 @@ run = "pnpm --dir packages/docs run build"
 wait_for = ["bootstrap:js", "typecheck", "lint:docs"]
 
 [tasks."docs:preview"]
-description = "Build the documentation site and serve it as the deployed Worker does"
-# `cf build` runs `astro build` (the strict logger included) and writes the
-# assets-only Build Output with the Worker settings from cloudflare.config.ts;
-# `vite preview` serves it through the Workers assets runtime, so `_headers`,
-# the 404 page and trailing-slash handling are the deployed ones.
+description = "Build and check the documentation site as docs:build does, then serve it as the deployed Worker does"
+# The package's `preview` script runs the package's `build` script first, the
+# one docs:build and the release workflow run, so a preview passes the same
+# checks as a release: the strict logger, `nimbus-docs lint` and
+# `csp-check.mjs`. A site that fails any of them is never served. It then runs
+# `cf deploy dist --dry-run`, the release's deploy command uploading nothing,
+# which writes the assets-only Build Output with the Worker settings from
+# cloudflare.config.ts; `vite preview` serves that through the Workers assets
+# runtime, so `_headers`, the 404 page and trailing-slash handling are the
+# deployed ones.
 run = "pnpm --dir packages/docs run preview"
 raw = true
 

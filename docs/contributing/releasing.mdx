@@ -228,11 +228,11 @@ every manifest carries the **CLI's** version, and the app line counts its own `N
 
 ## Local docs tasks
 
-| Task                    | Does                                     |
-| ----------------------- | ---------------------------------------- |
-| `mise run docs:dev`     | Astro dev server with hot reload         |
-| `mise run docs:build`   | Build the site from the `docs/` Markdown |
-| `mise run docs:preview` | Serve the built output locally           |
+| Task                    | Does                                                                          |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| `mise run docs:dev`     | Astro dev server with hot reload                                              |
+| `mise run docs:build`   | Build the site from the `docs/` Markdown and check it as a release does       |
+| `mise run docs:preview` | Run `docs:build`'s build and checks, then serve the output as it would deploy |
 
 ## What cli-release.yml does
 
