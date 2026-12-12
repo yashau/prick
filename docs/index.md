@@ -73,7 +73,7 @@ The name: **P**ortable **R**untime **I**njection of **C**loudflare (stored)
 
 - [CLI](/reference/cli/) — every command, flag and exit code.
 - [API](/reference/api) — HTTP endpoints and the error envelope.
-- [Configuration](/reference/configuration) — environment variables, `wrangler.jsonc`, `.dev.vars`.
+- [Configuration](/reference/configuration) — environment variables, `cloudflare.config.ts`, `.dev.vars`.
 
 ## Architecture
 

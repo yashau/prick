@@ -9,7 +9,7 @@ sidebar:
 mise run test
 ```
 
-That fans out to seven suites. Playwright, miri and the fuzz targets are separate.
+That fans out to eight suites. Playwright, miri and the fuzz targets are separate.
 
 | Suite          | Runner                                  | Task                    |
 | -------------- | --------------------------------------- | ----------------------- |
@@ -20,6 +20,7 @@ That fans out to seven suites. Playwright, miri and the fuzz targets are separat
 | Repo scripts   | `node --test`                           | `mise run test:scripts` |
 | GitHub Action  | `node --test`                           | `mise run test:action`  |
 | MCP server     | `node --test`                           | `mise run test:mcp`     |
+| e2e harness    | `node --test` through `tsx`             | `mise run test:harness` |
 | End-to-end     | Playwright                              | `mise run e2e`          |
 | Purity proof   | `cargo miri nextest`                    | `mise run miri`         |
 | Fuzzing        | `cargo fuzz` (libFuzzer)                | `mise run fuzz`         |
@@ -356,7 +357,11 @@ re-run changes nothing but token expiry times. A new URL form is one line in
 ## End-to-end
 
 Playwright against a locally built Worker, with its own Access harness under
-`e2e/harness/`. The specs:
+`e2e/harness/`. The harness builds `packages/app`, copies the Build Output into
+one directory per Worker under `e2e/.playwright/`, derives each copy's
+configuration from the built one, migrates and seeds a fresh local D1 with
+`cf d1 ... --local`, and serves each Worker with `vite preview`. The derived
+configuration has unit tests of its own (`mise run test:harness`). The specs:
 
 | Spec                    | Asserts                                                              |
 | ----------------------- | -------------------------------------------------------------------- |

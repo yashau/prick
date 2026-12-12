@@ -78,7 +78,7 @@ export function environmentScope(environment: {
  * colon only, never on all of them. Given the grammar this can never matter,
  * which is exactly why it is worth writing down -- it is the behaviour that
  * holds if the grammar is ever relaxed, or if a row reaches D1 by some route
- * that did not validate it (a hand-run `wrangler d1 execute`, a v0 import).
+ * that did not validate it (a hand-run `cf d1 query`, a v0 import).
  * Splitting on every colon and taking element [1] loses everything after the
  * second one, so `acme:eu:prod` resolves to the environment `eu` -- a
  * DIFFERENT, possibly existing environment, addressed silently. First-colon

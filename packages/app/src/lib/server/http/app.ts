@@ -44,7 +44,7 @@ export function createApi() {
 
   // Applied to Worker responses. Static assets never reach this middleware --
   // they are served without invoking the Worker at all -- which is why
-  // `static/_headers` exists alongside it.
+  // `_headers` exists alongside it.
   app.use(
     "*",
     secureHeaders({

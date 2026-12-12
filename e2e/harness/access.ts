@@ -6,8 +6,8 @@
  * THE PROBLEM
  * ---------------------------------------------------------------------------
  * Every route below `/api/v1/health` requires a verified Access JWT, and there
- * is no Access in front of `wrangler dev`. The tempting fix is a bypass -- a
- * `vars` flag that skips verification locally, or a header the Worker trusts
+ * is no Access in front of a local server. The tempting fix is a bypass -- a
+ * configuration flag that skips verification locally, or a header the Worker trusts
  * when it thinks it is in development. Both are the same fix, and both put a
  * code path into the shipped Worker whose entire purpose is to accept an
  * unverified identity. For a secrets manager that is the worst possible thing

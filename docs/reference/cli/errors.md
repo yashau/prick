@@ -339,7 +339,7 @@ between, and an exit code that said otherwise would send you to look.
 ### `SERVICE_UNAVAILABLE` with `NO_ADMINS_CONFIGURED`
 
 Nobody can administer this install yet. Set `BOOTSTRAP_ADMINS` in
-`wrangler.jsonc` and redeploy — see
+`cloudflare.config.ts` and redeploy — see
 [Access control](/guides/access-control).
 
 ### `SERVICE_UNAVAILABLE` with `SERVICE_TOKENS_UNCONFIGURED` (exit 8)

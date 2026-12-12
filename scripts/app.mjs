@@ -25,7 +25,7 @@
 //
 //   git checkout app-v2026.815.0
 //   mise run app:set
-//   pnpm --dir packages/app exec wrangler deploy
+//   pnpm --dir packages/app exec cf deploy
 //
 // The stamped file is a working-tree change, exactly like `version:set` for the
 // CLI: never commit it. The committed value is always `0.0.0-dev`.

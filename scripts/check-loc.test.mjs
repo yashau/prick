@@ -71,11 +71,6 @@ describe('what counts as source', () => {
 });
 
 describe('generated files', () => {
-  it('exempts the wrangler type file exactly, not by prefix', () => {
-    assert.equal(isGenerated('packages/app/worker-configuration.d.ts'), true);
-    assert.equal(isGenerated('packages/app/worker-configuration.d.ts.bak'), false);
-  });
-
   it('exempts the registry component directory by prefix', () => {
     assert.equal(isGenerated('packages/app/src/lib/components/ui/button/button.svelte'), true);
   });
@@ -94,6 +89,10 @@ describe('walking', () => {
     write('target/debug/build.rs', lines(5000));
     write('.svelte-kit/output/x.js', lines(5000));
     write('dist/bundle.js', lines(5000));
+    // Build Output, local state and the generated Worker types (`cf workers
+    // types` writes a 17 000-line file here).
+    write('packages/app/.cloudflare/types/index.d.ts', lines(5000));
+    write('packages/app/.cloudflare/output/v1/workers/default/bundle/index.js', lines(5000));
 
     assert.deepEqual(collectSourceFiles(root), ['src/a.ts']);
   });
@@ -127,11 +126,7 @@ describe('nested checkouts', () => {
       const worktree = join(dir, '.claude', 'worktrees', 'other');
       mkdirSync(join(worktree, 'packages', 'app'), { recursive: true });
       writeFileSync(join(worktree, '.git'), 'gitdir: /elsewhere/.git/worktrees/other\n', 'utf8');
-      writeFileSync(
-        join(worktree, 'packages', 'app', 'worker-configuration.d.ts'),
-        lines(16077),
-        'utf8',
-      );
+      writeFileSync(join(worktree, 'packages', 'app', 'generated.d.ts'), lines(16077), 'utf8');
     });
 
     assert.deepEqual(found, ['src/a.ts']);

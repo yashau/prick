@@ -211,7 +211,7 @@ mise run app:set
 ```
 
 ```bash
-pnpm --dir packages/app exec wrangler deploy
+pnpm --dir packages/app exec cf deploy
 ```
 
 After the release, record what its Worker answers, so every later `prk` is
@@ -506,7 +506,7 @@ identifier automatically.
 ## What docs-release.yml does
 
 ```
-deploy (build → verify → wrangler deploy) → release (GitHub Release for the tag)
+deploy (build → verify → cf deploy dist) → release (GitHub Release for the tag)
 ```
 
 Two jobs so that `contents: write` is scoped to the two `gh release` calls and is
@@ -514,9 +514,11 @@ nowhere near the Cloudflare credentials. The release runs **after** the deploy: 
 release announcing a site that failed to publish would be a lie, and the tag alone
 is enough to retry from.
 
-The build output is verified before `wrangler deploy` runs. `wrangler deploy` on
-an empty assets directory succeeds and replaces a working site with a blank one,
-so an empty build has to fail here rather than be discovered by a reader.
+The build output is verified before `cf deploy` runs. `cf deploy` on an empty
+assets directory succeeds and replaces a working site with a blank one, so an
+empty build has to fail here rather than be discovered by a reader. The deploy
+uploads the verified `dist/` itself, with the Worker settings from
+`packages/docs/cloudflare.config.ts`; it builds nothing.
 
 Docs releases are created with `--latest=false`. They are not pre-releases —
 nothing later supersedes them — but the repository's "Latest" badge belongs to the
@@ -525,16 +527,16 @@ newest `v*` release, which is what people come here to download.
 ### One hostname
 
 The site is served from `docs.getprick.dev` and from nowhere else.
-`packages/docs/wrangler.jsonc` routes that hostname as a Cloudflare custom
-domain and switches `workers_dev` and `preview_urls` off, so a deploy has
-exactly one place to land.
+`packages/docs/cloudflare.config.ts` serves that hostname as a Cloudflare custom
+domain and switches `workersDev` and `previewUrls` off, so a deploy has exactly
+one place to land.
 
 That is **not** the security control the same two settings are on the
 application Worker — this one holds nothing. It is so that the canonical URL
 `astro.config.ts` stamps on every built page is the only address those pages
 exist at. Three files have to name the same hostname — `astro.config.ts`,
-`wrangler.jsonc` and `scripts/docs.mjs` — and `scripts/docs.test.mjs` fails if
-they drift.
+`cloudflare.config.ts` and `scripts/docs.mjs` — and `scripts/docs.test.mjs` fails
+if they drift.
 
 ## Why not a single npm package with a postinstall
 
@@ -576,16 +578,16 @@ Worker runs in _your_ Cloudflare account, and you deploy it yourself.
 
 ```bash
 pnpm install
-pnpm --filter @prick/app exec wrangler d1 migrations apply prick --remote
-pnpm --filter @prick/app exec wrangler deploy
+pnpm --dir packages/app exec cf d1 migrations apply <database-id> --dir drizzle/migrations
+pnpm --dir packages/app exec cf deploy
 ```
 
 No workflow here deploys it, deliberately. Nobody's installation is this
 repository's to keep running, and wiring one up would gate every merge on
 Cloudflare credentials the project has no other use for.
 
-CI does assert one thing about your config on every push: that `workers_dev`
-and `preview_urls` are both `false`. A hostname Cloudflare Access is not
+CI does assert one thing about your config on every push: that `workersDev`
+and `previewUrls` are both `false`. A hostname Cloudflare Access is not
 attached to serves every secret in the installation to the open internet, so it
 is worth checking mechanically. The check needs no secrets.
 

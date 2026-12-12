@@ -86,7 +86,7 @@ export function accessOptionsFromConfig(config: RuntimeConfig, now?: number): Ac
 
   if (team === "") {
     throw new PrickError("SERVER_MISCONFIGURED", "ACCESS_TEAM is not set.", {
-      hint: "Set ACCESS_TEAM in wrangler.jsonc to your Cloudflare Access team name and redeploy.",
+      hint: "Set ACCESS_TEAM in cloudflare.config.ts to your Cloudflare Access team name and redeploy.",
     });
   }
 

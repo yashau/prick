@@ -1,157 +1,72 @@
 /**
- * The Wrangler configuration the suite runs against, DERIVED from the real one.
+ * The Worker configuration the suite runs against, DERIVED from the built one.
  *
  * ---------------------------------------------------------------------------
- * WHY DERIVED RATHER THAN COPIED
+ * WHY DERIVED RATHER THAN WRITTEN
  * ---------------------------------------------------------------------------
- * A second hand-written `wrangler.jsonc` under `e2e/` would be a second
- * statement of the deployment, and it would be wrong within a month: a new
- * binding, a changed compatibility date or a new `var` would be added to the
- * real file and the suite would keep passing against the old shape. So the real
- * file is read, its comments are stripped, and exactly four things are changed:
+ * `vite build` writes the deployable Worker to `packages/app/.cloudflare/output`
+ * -- the bundle, the assets, and a `worker.config.json` resolved from
+ * `cloudflare.config.ts`. That file is exactly what `cf deploy` uploads, so it
+ * is the configuration worth testing. A hand-written config under `e2e/` would
+ * be a second statement of the deployment, and it would be wrong within a
+ * month: a new binding, a changed compatibility date or a new text binding
+ * would be added to the real one and the suite would keep passing against the
+ * old shape.
  *
- *   main / assets.directory / migrations_dir  ->  absolute paths, because the
- *       generated config does not live next to the package it describes.
- *   vars                                      ->  the Access team, AUD and
- *       certs URL the harness actually mints against.
+ * So each Worker the suite runs gets a COPY of the Build Output, and exactly two
+ * things in the copy's `worker.config.json` change:
  *
- * Everything else -- compatibility flags, the D1 binding name, observability --
- * arrives from the deployed configuration unchanged.
+ *   text bindings    the Access team, AUD and certs URL the harness actually
+ *                    mints against, the bootstrap and `ctx.access` switches,
+ *                    and -- for the service-token Worker -- the Cloudflare
+ *                    account and API base URL of the fake.
+ *   secret bindings  one per value in the Worker's `.dev.vars`. A local run
+ *                    fills a binding declared as a secret from `.dev.vars`
+ *                    and ignores every other line, and the deployment
+ *                    declares none: its secrets are installed on the Worker
+ *                    with `cf workers secrets update`, not named in the
+ *                    configuration.
  *
- * `workers_dev` and `preview_urls` are asserted to be `false` on the way past.
- * They are non-negotiable in the real file, and a suite that reads that file is
- * the cheapest possible place to notice if they ever stop being.
+ * Everything else -- the compatibility date and flags, the D1 and assets
+ * bindings, observability -- arrives from the build unchanged.
+ *
+ * A copy rather than a link, because the Build Output reader refuses symlinks,
+ * and because two Workers need two different configurations of one build.
+ *
+ * `workersDev` and `previewUrls` are asserted to be `false` on the way past. They
+ * are non-negotiable in the deployment, and this is the resolved configuration a
+ * deploy uploads, so this is the cheapest possible place to notice if they ever
+ * stop being.
  */
 
-import { readFile } from "node:fs/promises";
+import { cp, readFile, rm, writeFile } from "node:fs/promises";
 
 import { ACCESS_AUD, ACCESS_TEAM } from "./constants";
-import { PATHS } from "./paths";
+import { PATHS, type WorkerTarget } from "./paths";
 
 export interface WorkerConfigInput {
   /** The HTTPS URL of the mock Access origin. */
   certsUrl: string;
   /**
-   * Further `vars`, for the Worker that manages service tokens: its
+   * Further text bindings, for the Worker that manages service tokens: its
    * `CF_ACCOUNT_ID` and the `CF_API_BASE_URL` of the fake Cloudflare API.
    */
   extraVars?: Record<string, string>;
+  /** The names of the secrets the Worker's `.dev.vars` supplies. */
+  secretNames?: string[];
 }
 
-/**
- * Strip JSONC comments.
- *
- * String-aware, because `wrangler.jsonc` contains URLs, and a naive `//`
- * stripper would truncate `"https://…"` into invalid JSON. Escapes are tracked
- * so a `\"` inside a string does not end it.
- */
-export function stripJsonComments(source: string): string {
-  let out = "";
-  let inString = false;
-  let escaped = false;
-  let inLineComment = false;
-  let inBlockComment = false;
-
-  for (let i = 0; i < source.length; i += 1) {
-    const char = source[i] ?? "";
-    const next = source[i + 1] ?? "";
-
-    if (inLineComment) {
-      if (char === "\n") {
-        inLineComment = false;
-        out += char;
-      }
-      continue;
-    }
-
-    if (inBlockComment) {
-      if (char === "*" && next === "/") {
-        inBlockComment = false;
-        i += 1;
-      }
-      continue;
-    }
-
-    if (inString) {
-      out += char;
-      if (escaped) escaped = false;
-      else if (char === "\\") escaped = true;
-      else if (char === '"') inString = false;
-      continue;
-    }
-
-    if (char === '"') {
-      inString = true;
-      out += char;
-      continue;
-    }
-
-    if (char === "/" && next === "/") {
-      inLineComment = true;
-      i += 1;
-      continue;
-    }
-
-    if (char === "/" && next === "*") {
-      inBlockComment = true;
-      i += 1;
-      continue;
-    }
-
-    out += char;
-  }
-
-  return out;
-}
-
-/** Remove trailing commas, which JSONC allows and `JSON.parse` does not. */
-export function stripTrailingCommas(source: string): string {
-  return source.replace(/,(\s*[}\]])/g, "$1");
-}
-
-interface RawWorkerConfig {
-  workers_dev?: unknown;
-  preview_urls?: unknown;
-  main?: unknown;
-  assets?: { directory?: unknown; binding?: unknown };
-  d1_databases?: { binding?: string; database_name?: string; migrations_dir?: unknown }[];
-  vars?: Record<string, string>;
+/** The parts of a Build Output `worker.config.json` this module reads. */
+interface OutputWorkerConfig {
+  workersDev?: unknown;
+  previewUrls?: unknown;
+  env?: Record<string, { type?: unknown; [key: string]: unknown }>;
   [key: string]: unknown;
 }
 
-export async function buildWorkerConfig(input: WorkerConfigInput): Promise<string> {
-  const source = await readFile(PATHS.appWranglerConfig, "utf8");
-  const parsed = JSON.parse(stripTrailingCommas(stripJsonComments(source))) as RawWorkerConfig;
-
-  /*
-   * THE DEPLOYMENT GUARD, re-asserted here.
-   *
-   * A `*.workers.dev` hostname -- or a per-version preview URL -- that Access is
-   * not attached to serves this Worker with no authentication at all. CI greps
-   * the resolved config for both; this is the same check, run by the suite that
-   * would otherwise be the one place a regression looked harmless.
-   */
-  if (parsed.workers_dev !== false || parsed.preview_urls !== false) {
-    throw new Error(
-      "packages/app/wrangler.jsonc must set workers_dev:false and preview_urls:false. " +
-        "A hostname Access is not in front of is a complete bypass of the authorization model.",
-    );
-  }
-
-  const forwardSlash = (value: string): string => value.replaceAll("\\", "/");
-
-  parsed.main = forwardSlash(PATHS.workerEntry);
-
-  if (parsed.assets && typeof parsed.assets === "object") {
-    parsed.assets.directory = forwardSlash(PATHS.assetsDirectory);
-  }
-
-  for (const database of parsed.d1_databases ?? []) {
-    database.migrations_dir = forwardSlash(PATHS.migrations);
-  }
-
-  parsed.vars = {
-    ...parsed.vars,
+/** The text bindings the derived configuration sets. */
+export function harnessVars(input: WorkerConfigInput): Record<string, string> {
+  return {
     ACCESS_TEAM,
     ACCESS_AUD,
     ACCESS_CERTS_URL: input.certsUrl,
@@ -170,19 +85,103 @@ export async function buildWorkerConfig(input: WorkerConfigInput): Promise<strin
     REQUIRE_CTX_ACCESS: "false",
     ...input.extraVars,
   };
-
-  return `${JSON.stringify(parsed, null, 2)}\n`;
 }
 
-/** The `.dev.vars` beside the generated config. Holds the test master key. */
-export function buildDevVars(masterKey: string, secrets: Record<string, string> = {}): string {
+/**
+ * The built Worker configuration with the harness's text bindings in place.
+ *
+ * Pure: it takes the parsed `worker.config.json` and returns the derived one,
+ * so the guard and the substitution are tested without a build.
+ */
+export function deriveWorkerConfig(built: unknown, input: WorkerConfigInput): OutputWorkerConfig {
+  if (built === null || typeof built !== "object" || Array.isArray(built)) {
+    throw new Error("The built worker.config.json is not a JSON object.");
+  }
+
+  const config = built as OutputWorkerConfig;
+
+  /*
+   * THE DEPLOYMENT GUARD, re-asserted here.
+   *
+   * A `*.workers.dev` hostname -- or a per-version preview URL -- that Access is
+   * not attached to serves this Worker with no authentication at all. CI checks
+   * the built configuration for both; this is the same check, run by the suite
+   * that would otherwise be the one place a regression looked harmless.
+   */
+  if (config.workersDev !== false || config.previewUrls !== false) {
+    throw new Error(
+      "The built Worker configuration must have workersDev:false and previewUrls:false " +
+        "(set in packages/app/cloudflare.config.ts). A hostname Access is not in front of " +
+        "is a complete bypass of the authorization model.",
+    );
+  }
+
+  const env = { ...config.env };
+
+  for (const [name, value] of Object.entries(harnessVars(input))) {
+    const existing = env[name];
+    if (existing !== undefined && existing.type !== "text") {
+      throw new Error(
+        `The built Worker binds ${name} as "${String(existing.type)}", not as text. ` +
+          "The harness only replaces text bindings.",
+      );
+    }
+    env[name] = { type: "text", value };
+  }
+
+  for (const name of input.secretNames ?? []) {
+    if (env[name] !== undefined) {
+      throw new Error(
+        `The built Worker already binds ${name}. A secret must not share a name with a binding.`,
+      );
+    }
+    env[name] = { type: "secret" };
+  }
+
+  return { ...config, env };
+}
+
+/** The D1 database id the built Worker binds as `DB`. */
+export function databaseId(config: OutputWorkerConfig): string {
+  const binding = config.env?.["DB"];
+  if (binding?.type !== "d1" || typeof binding["id"] !== "string") {
+    throw new Error("The built Worker has no D1 binding named DB with an id.");
+  }
+  return binding["id"];
+}
+
+/**
+ * Make one Worker's directory: a fresh copy of the Build Output with the
+ * derived configuration, and its `.dev.vars`. Returns the derived
+ * configuration.
+ */
+export async function stageWorker(
+  target: WorkerTarget,
+  input: WorkerConfigInput,
+  secrets: Record<string, string>,
+): Promise<OutputWorkerConfig> {
+  await rm(target.buildOutput, { recursive: true, force: true });
+  await cp(PATHS.buildOutput, target.buildOutput, { recursive: true });
+
+  const built: unknown = JSON.parse(await readFile(target.workerConfig, "utf8"));
+  const derived = deriveWorkerConfig(built, { ...input, secretNames: Object.keys(secrets) });
+
+  await writeFile(target.workerConfig, `${JSON.stringify(derived, null, 2)}\n`, "utf8");
+  await writeFile(target.devVars, buildDevVars(secrets), "utf8");
+
+  return derived;
+}
+
+/**
+ * The `.dev.vars` in a Worker's directory: the test master key, and for the
+ * service-token Worker the fake Cloudflare API token, which the fake accepts
+ * and nothing else does.
+ */
+export function buildDevVars(secrets: Record<string, string>): string {
   return [
     "# Generated by e2e/global-setup.ts. Deleted and rewritten on every run.",
     "# This master key protects a database that exists for the length of one",
     "# test run and is deleted afterwards.",
-    `MASTER_KEY="${masterKey}"`,
-    // The fake Cloudflare API token, for the Worker that manages service
-    // tokens. The fake accepts it and nothing else does.
     ...Object.entries(secrets).map(([name, value]) => `${name}="${value}"`),
     "",
   ].join("\n");

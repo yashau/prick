@@ -32,7 +32,7 @@ export const SKIP_DIRECTORIES = new Set([
   'dist',
   'build',
   '.svelte-kit',
-  '.wrangler',
+  '.cloudflare',
   '.astro',
   'coverage',
   'test-results',
@@ -47,7 +47,6 @@ export const SKIP_DIRECTORIES = new Set([
  * hand-written file does not belong here no matter how long it is.
  */
 export const GENERATED = [
-  'packages/app/worker-configuration.d.ts', // wrangler types
   'packages/app/src/lib/components/ui/', // shadcn-svelte registry output
 ];
 

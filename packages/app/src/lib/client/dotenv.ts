@@ -97,7 +97,7 @@ export function downloadText(filename: string, contents: string, type = "text/pl
   anchor.rel = "noopener";
 
   // `appendChild`/`removeChild` rather than `append`/`remove`: the generated
-  // `worker-configuration.d.ts` declares a global `Element` for HTMLRewriter
+  // `.cloudflare/types/index.d.ts` declares a global `Element` for HTMLRewriter
   // whose `append` takes a string, and interface merging makes the DOM methods
   // of the same name ambiguous in this program.
   document.body.appendChild(anchor);

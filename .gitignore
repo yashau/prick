@@ -15,8 +15,9 @@ build/
 .vite/
 
 # --- Cloudflare ---------------------------------------------------------
-.wrangler/
-worker-configuration.d.ts.bak
+# Build Output, local D1 state, generated types and scratch, written by
+# `vite build` / `vite dev` / `vite preview` and `cf`.
+.cloudflare/
 
 # --- Secrets: never commit ----------------------------------------------
 # .dev.vars holds MASTER_KEY and Access config for local development.

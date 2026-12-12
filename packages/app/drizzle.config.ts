@@ -5,7 +5,7 @@ import { defineConfig } from "drizzle-kit";
  *
  * Release N adds a nullable column and backfills it, N+1 makes it NOT NULL,
  * N+2 drops the old one. Code and destructive DDL never ship together, because
- * `wrangler d1 migrations apply` and `wrangler deploy` are two separate steps
+ * `cf d1 migrations apply` and `cf deploy` are two separate steps
  * with a window between them during which both the old and the new code are
  * live.
  *

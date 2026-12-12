@@ -1,23 +1,26 @@
 import adapter from "@sveltejs/adapter-cloudflare";
 import { sveltekit } from "@sveltejs/kit/vite";
 import { vitePreprocess } from "@sveltejs/vite-plugin-svelte";
-import { mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 import tailwindcss from "@tailwindcss/vite";
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, transformWithOxc, type Plugin } from "vite";
 
+import { syncOwnerOnlyCopy, wrapWorkerEntryFiles } from "./plugins/worker-files.mjs";
 import { APP_VERSION } from "./src/lib/version.js";
 
 /**
- * NOTE ON THE VITE SETUP -- this is a settled decision, do not "fix" it.
+ * NOTE ON THE VITE SETUP.
  *
  * This app uses SvelteKit's own Vite plugin plus `@sveltejs/adapter-cloudflare`.
- * It deliberately does NOT use `@cloudflare/vite-plugin`: that plugin and
- * SvelteKit both want to own the server environment, and the pairing is
- * unsupported (workers-sdk#8922, closed unresolved). Real bindings in `vite dev`
- * come from the adapter's `platformProxy`, which runs the same miniflare that
- * `wrangler dev` does.
+ * The adapter owns the Cloudflare side: it reads `cloudflare.config.ts` through
+ * `@cloudflare/vite-plugin`, gives `vite dev` the real bindings (D1, the text
+ * bindings) from a local miniflare, writes the deployable Build Output to
+ * `.cloudflare/output` on `vite build`, and runs that output in workerd on
+ * `vite preview`. Nothing here adds `@cloudflare/vite-plugin` a second time:
+ * the adapter applies the parts of it SvelteKit can share the server
+ * environment with.
  *
  * The whole SvelteKit configuration is the argument to `sveltekit()` below.
  *
@@ -26,20 +29,25 @@ import { APP_VERSION } from "./src/lib/version.js";
  * live. The Vite plugin is the whole of the build-side configuration.
  */
 
+/** Where the adapter writes the Worker's modules: the Build Output's bundle. */
+const WORKER_BUNDLE = resolve(import.meta.dirname, ".cloudflare/output/v1/workers/default/bundle");
+
 /**
  * Wraps the adapter's generated Worker entry so every request carries the
  * runtime's `ExecutionContext` to `hooks.server.ts`.
  *
- * The adapter writes `.svelte-kit/cloudflare/_worker.js` -- the path wrangler's
- * `main` names -- with a `fetch(req, env)` that drops `ctx`. This runs after the
- * adapter (both are `buildApp` hooks ordered `post`, and this plugin is listed
- * after `sveltekit()`), moves that entry next to the server bundle it imports,
- * and writes a `_worker.js` in its place that hands it to
- * `withExecutionContext`. See `src/lib/server/execution-context.ts`.
+ * The adapter writes `bundle/index.js` -- the Build Output's main module --
+ * with a `fetch(req, env)` that drops `ctx`. This runs after the adapter (both
+ * are `buildApp` hooks ordered `post`, and this plugin is listed after
+ * `sveltekit()`), renames that entry to `sveltekit-worker.js`, writes
+ * `src/lib/server/execution-context.ts` beside it as JavaScript, and writes an
+ * `index.js` in its place that hands the entry to `withExecutionContext`. See
+ * `src/lib/server/execution-context.ts`.
  *
- * The moved entry lands in `cloudflare-tmp`, outside the assets directory, so
- * it is never served as a static file. Its own relative import of
- * `./../cloudflare-tmp/server.js` resolves the same from either directory.
+ * The Build Output's manifest names `index.js` as the main module and finds the
+ * bundle's other JavaScript modules itself, so the two new files deploy with
+ * it. Nothing bundles the output after this point, which is why the module is
+ * written as JavaScript rather than imported as TypeScript.
  */
 function wrapWorkerEntry(): Plugin {
   return {
@@ -48,44 +56,62 @@ function wrapWorkerEntry(): Plugin {
     buildApp: {
       order: "post",
       async handler() {
-        const kit = resolve(import.meta.dirname, ".svelte-kit");
-        const entry = resolve(kit, "cloudflare/_worker.js");
-        const moved = resolve(kit, "cloudflare-tmp/sveltekit-worker.js");
-
-        mkdirSync(resolve(kit, "cloudflare-tmp"), { recursive: true });
-        renameSync(entry, moved);
-        writeFileSync(
-          entry,
-          [
-            'import sveltekit from "../cloudflare-tmp/sveltekit-worker.js";',
-            'import { withExecutionContext } from "../../src/lib/server/execution-context.ts";',
-            "export default withExecutionContext(sveltekit);",
-            "",
-          ].join("\n"),
-        );
+        const source = resolve(import.meta.dirname, "src/lib/server/execution-context.ts");
+        const { code } = await transformWithOxc(await readFile(source, "utf8"), source, {
+          lang: "ts",
+        });
+        await wrapWorkerEntryFiles(WORKER_BUNDLE, code);
       },
+    },
+  };
+}
+
+/**
+ * Hands `packages/app/.dev.vars` to `vite dev`.
+ *
+ * In `vite dev` the adapter serves bindings through a platform proxy that it
+ * configures from a file it writes to `.svelte-kit/cloudflare/wrangler.json`,
+ * and that proxy reads `.dev.vars` only from the directory holding that file.
+ * The documented place for local secrets is beside `cloudflare.config.ts`, so
+ * this copies the file there before the dev server starts -- and removes the
+ * copy when the source is gone, so deleting `.dev.vars` takes effect on the
+ * next start. Without it `vite dev` has no `MASTER_KEY`, and every request is
+ * a 500 rather than the 401 a server with no Access in front of it should
+ * answer.
+ *
+ * The copy stays under the gitignored `.svelte-kit/`, owner-only from the
+ * moment it exists; see `syncOwnerOnlyCopy` in `plugins/worker-files.mjs`.
+ */
+function devVarsForDevServer(): Plugin {
+  return {
+    name: "dev-vars-for-dev-server",
+    apply: (_config, env) => env.command === "serve" && env.isPreview !== true,
+    async configResolved(config) {
+      await syncOwnerOnlyCopy(
+        resolve(config.root, ".dev.vars"),
+        resolve(config.root, ".svelte-kit/cloudflare/.dev.vars"),
+      );
     },
   };
 }
 
 export default defineConfig({
   plugins: [
+    devVarsForDevServer(),
     tailwindcss(),
     sveltekit({
       preprocess: vitePreprocess(),
 
       adapter: adapter({
-        // Read the real deployment config so `vite dev` and `wrangler deploy`
-        // cannot disagree about which bindings exist.
-        config: "./wrangler.jsonc",
-
-        platformProxy: {
-          configPath: "./wrangler.jsonc",
-          // Keep local D1 state on disk between `vite dev` restarts. Without
-          // this every restart is an empty database and no migration you are
-          // testing ever runs twice.
-          persist: true,
-        },
+        // Keep local D1 state on disk (`.cloudflare/state`) between `vite dev`
+        // restarts. Without this every restart is an empty database and no
+        // migration you are testing ever runs twice. `cf d1 migrations apply
+        // --local` writes to the same directory.
+        persistState: true,
+        // Local only. A binding marked `dev.remote` in `cloudflare.config.ts`
+        // would otherwise reach the real resource on your Cloudflare account
+        // from `vite dev`; none is marked, and this keeps it that way.
+        remoteBindings: false,
       }),
 
       // -----------------------------------------------------------------------
@@ -96,7 +122,7 @@ export default defineConfig({
       // no host allowlist is trusted for scripts at all -- only the loader
       // SvelteKit itself nonces, and whatever that loader pulls in.
       //
-      // TWO GAPS THIS DOES NOT CLOSE, both handled in `static/_headers`:
+      // TWO GAPS THIS DOES NOT CLOSE, both handled in `_headers`:
       //
       //  1. On PRERENDERED pages SvelteKit has no response to attach a header to,
       //     so it emits the policy as a <meta> tag -- and `frame-ancestors` is

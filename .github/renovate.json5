@@ -75,14 +75,17 @@
     },
 
     {
-      // The Cloudflare local-runtime stack. `@cloudflare/vitest-plugin`
-      // pins its own wrangler and miniflare; bumping vitest or wrangler
-      // independently produces failures inside miniflare that read as
-      // application bugs and cost hours to trace back to a version skew.
-      // These move together or not at all.
+      // The Cloudflare local-runtime stack. `@cloudflare/vitest-plugin` and
+      // `@cloudflare/vite-plugin` each pin an exact miniflare, `cf` and the
+      // adapter's wrangler depend on one, and all of them read the same local
+      // state; bumping one independently produces failures inside miniflare
+      // that read as application bugs and cost hours to trace back to a
+      // version skew. These move together or not at all.
       matchPackageNames: [
+        "cf",
         "wrangler",
         "miniflare",
+        "@sveltejs/adapter-cloudflare",
         "vitest",
         "@cloudflare/**",
         "@vitest/**",

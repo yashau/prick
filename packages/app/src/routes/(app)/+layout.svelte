@@ -141,7 +141,7 @@
           The guard for the bootstrap path.
 
           `BOOTSTRAP_ADMINS` is evaluated live from a plain `vars` list, which
-          is honest -- whoever can run `wrangler deploy` can read MASTER_KEY and
+          is honest -- whoever can run `cf deploy` can read MASTER_KEY and
           decrypt everything anyway, so anchoring the first admin to the same
           authority adds no exposure. What it DOES do is create an admin that no
           screen in this app can revoke, so an install must not sit in this

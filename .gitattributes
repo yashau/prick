@@ -99,7 +99,6 @@ fuzz/seeds/**           binary
 Cargo.lock              text eol=lf -diff linguist-generated=true merge=binary
 pnpm-lock.yaml          text eol=lf -diff linguist-generated=true merge=binary
 mise.lock               text eol=lf -diff linguist-generated=true merge=binary
-packages/app/worker-configuration.d.ts  text eol=lf -diff linguist-generated=true
 
 # --- Linguist ----------------------------------------------------------------
 docs/**                 linguist-documentation

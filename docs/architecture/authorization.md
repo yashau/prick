@@ -165,7 +165,7 @@ address and redeploying takes effect on the next request: there is no cached cop
 to invalidate and no seeded row to hunt down.
 
 The justification is that the real root of trust is already "whoever can run
-`wrangler deploy`". That person can read `MASTER_KEY` and decrypt everything
+`cf deploy`". That person can read `MASTER_KEY` and decrypt everything
 regardless of what any grant says, so anchoring the bootstrap to the same
 authority adds no exposure — and unlike a one-time token, there is no window in
 which a printed credential is valid and unrevoked.
@@ -203,7 +203,7 @@ A disabled identity resolves to nothing even when it is named in
 disables an identity gets no guarantee that it stopped working, which makes the
 kill switch worthless exactly when it is being used in anger.
 
-Recovery from disabling your only bootstrap admin is a `wrangler d1 execute`,
+Recovery from disabling your only bootstrap admin is a `cf d1 query`,
 which is available to the same person who can edit the var.
 
 ## Groups split two capabilities that look like one

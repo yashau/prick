@@ -18,8 +18,8 @@ import { waitUntil } from "cloudflare:workers";
  *
  * The storage is registered on `globalThis` because two copies of this module
  * exist in a built Worker: one in the SvelteKit server bundle, which Vite
- * produces, and one in the wrapper, which wrangler bundles around it. Both must
- * name the same store or the hook would read an empty one.
+ * produces, and one beside the wrapper, which the build writes as JavaScript.
+ * Both must name the same store or the hook would read an empty one.
  */
 
 const STORAGE_KEY = Symbol.for("prick.executionContext");
@@ -31,7 +31,7 @@ const storage = (registry[STORAGE_KEY] ??= new AsyncLocalStorage<ExecutionContex
 
 /**
  * The context `vite dev` runs under, where no wrapper exists: the adapter's
- * `platformProxy` serves the request and supplies `cloudflare:workers`. Its
+ * platform proxy serves the request and supplies `cloudflare:workers`. Its
  * `waitUntil` is bound to the request in flight. `access` is absent, so
  * `REQUIRE_CTX_ACCESS="true"` refuses every request here, which is the
  * fail-closed answer to a context that cannot vouch for Access.

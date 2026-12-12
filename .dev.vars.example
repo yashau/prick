@@ -4,8 +4,9 @@
 #
 # `mise.toml` loads `.dev.vars` from the repository root into every task's
 # environment with redaction on, so a value here never lands in a task log.
-# Wrangler's own convention is a second copy beside `wrangler.jsonc`, in
-# `packages/app/`. Both paths are gitignored; this example is the one exception.
+# The Worker itself reads a second copy beside `cloudflare.config.ts`, in
+# `packages/app/`, when `vite dev` runs it. Both paths are gitignored; this
+# example is the one exception.
 #
 # See docs/reference/configuration.md for what each of these does.
 

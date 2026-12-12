@@ -422,10 +422,11 @@ same transaction and a failed audit fails the write.
 ## The first administrator
 
 There is no bootstrap token and no printed credential. `BOOTSTRAP_ADMINS` is a
-plain `vars` entry in `wrangler.jsonc` holding a comma-separated list of emails:
+plain text binding in `cloudflare.config.ts` holding a comma-separated list of
+emails:
 
-```jsonc title="packages/app/wrangler.jsonc"
-"BOOTSTRAP_ADMINS": "alice@example.com,bob@example.com"
+```ts title="packages/app/cloudflare.config.ts"
+BOOTSTRAP_ADMINS: bindings.text("alice@example.com,bob@example.com"),
 ```
 
 It is evaluated **live** on every request, lower-cased and de-duplicated. Editing
@@ -433,8 +434,8 @@ it and redeploying takes effect on the next request; there is no cached copy and
 no seeded row to hunt down.
 
 The justification is honest rather than clever: the real root of trust is already
-"whoever can run `wrangler deploy`". That person can read `MASTER_KEY` and
-decrypt every value in the database regardless of what any grant says. Anchoring
+"whoever can run `cf deploy`". That person can read `MASTER_KEY` and decrypt
+every value in the database regardless of what any grant says. Anchoring
 the bootstrap to the same authority therefore adds no exposure, and unlike a
 one-time token there is no window in which a printed credential is valid and
 unrevoked.

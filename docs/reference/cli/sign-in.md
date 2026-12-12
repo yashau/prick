@@ -300,7 +300,7 @@ warning: Put the application behind Cloudflare Access before storing anything in
 
 That means Cloudflare Access is not in front of the hostname, and your secrets
 manager is open to the internet. Stop and fix the Access application before you
-store anything. See [Quickstart step 9](/getting-started/quickstart).
+store anything. See [Quickstart step 10](/getting-started/quickstart).
 
 ## `prk logout`
 

@@ -1,13 +1,13 @@
 ---
 title: Configuration
-description: Every environment variable, Worker secret and wrangler.jsonc setting, and where each one is read.
+description: Every environment variable, Worker secret and cloudflare.config.ts setting, and where each one is read.
 sidebar:
   order: 3
 ---
 
 Configuration lives in four places: the CLI's environment, the CLI's files
 (its profiles, and the project files a repository carries), the Worker's
-secrets, and the Worker's `vars` in `packages/app/wrangler.jsonc`.
+secrets, and the Worker's text bindings in `packages/app/cloudflare.config.ts`.
 
 ## CLI environment variables
 
@@ -235,7 +235,10 @@ everyone who clones. `prk profile pin --local` writes it.
 
 ## Worker secrets
 
-Installed with `wrangler secret put`, never written in `wrangler.jsonc`.
+Installed with `cf workers secrets update`, never written in
+`cloudflare.config.ts`. A secret is installed on a Worker that exists, so the
+first one goes in after the first deploy, and every later deploy keeps the
+secrets already installed.
 
 | Secret           | Required               | Format                                                                                    |
 | ---------------- | ---------------------- | ----------------------------------------------------------------------------------------- |
@@ -248,8 +251,11 @@ openssl rand -base64 32
 ```
 
 ```bash
-pnpm --dir packages/app exec wrangler secret put MASTER_KEY
+pnpm --dir packages/app exec cf workers secrets update MASTER_KEY --worker prick --type secret_text
 ```
+
+It prompts for the value without echoing it, or reads it from piped input with
+the trailing newline dropped.
 
 `MASTER_KEY` is validated when the key ring is built, before any route runs. A
 value that is not base64, or that decodes to any length other than 32 bytes, is
@@ -286,7 +292,8 @@ secrets manager is a poor trade.
 
 ## Worker vars
 
-Plain configuration in `packages/app/wrangler.jsonc`. All are strings; the
+Text bindings in the `env` block of `packages/app/cloudflare.config.ts`,
+declared with `bindings.text(...)`. All are strings; the
 Worker parses them once at the edge, so no route ever compares a number to the
 string `"500"`.
 
@@ -307,8 +314,8 @@ A numeric var that is present but unparseable is a **refusal**, not a silent
 fallback. `ENV_MAX_SECRETS: "5OO"` (letter O) quietly falling back to 500 would
 look like it worked, and the operator who meant to lower the cap to 50 would
 never find out that they had not. `REQUIRE_CTX_ACCESS` accepts only the literals
-`"true"` and `"false"`, quoted — it is a string var, so a JSON boolean arrives as
-something else.
+`"true"` and `"false"` — it is a text binding, so anything else arrives as a
+string the Worker refuses.
 
 `SECRET_MAX_BYTES` and `ENV_MAX_SECRETS` bound more than the server. `prk`
 derives the largest response it will read from those two defaults, so an
@@ -365,11 +372,11 @@ Worker never edits a policy.
 Install it as a secret, and put the account id beside the other vars:
 
 ```bash
-pnpm --dir packages/app exec wrangler secret put CF_API_TOKEN
+pnpm --dir packages/app exec cf workers secrets update CF_API_TOKEN --worker prick --type secret_text
 ```
 
-```jsonc title="packages/app/wrangler.jsonc"
-"CF_ACCOUNT_ID": "0123456789abcdef0123456789abcdef"
+```ts title="packages/app/cloudflare.config.ts"
+CF_ACCOUNT_ID: bindings.text("0123456789abcdef0123456789abcdef"),
 ```
 
 The account id is the 32-character hex string on the account's overview page in
@@ -418,54 +425,56 @@ token it creates reaches prick holding no grant. It does reach any other Access
 application in the account whose policy admits any service token, so give those
 applications the same consideration.
 
-## `wrangler.jsonc`
+## `cloudflare.config.ts`
 
 The parts that matter, beyond the vars above.
 
-```jsonc title="packages/app/wrangler.jsonc"
-{
-  "name": "prick",
-  "compatibility_date": "2026-08-01",
-  "compatibility_flags": ["nodejs_compat"],
-  "main": ".svelte-kit/cloudflare/_worker.js",
+```ts title="packages/app/cloudflare.config.ts"
+import { bindings, defineConfig } from "cf/config";
 
-  "workers_dev": false,
-  "preview_urls": false,
+export default defineConfig({
+  worker: {
+    name: "prick",
+    compatibilityDate: "2026-08-01",
+    compatibilityFlags: ["nodejs_compat"],
 
-  "routes": [{ "pattern": "prick.example.com", "custom_domain": true }],
+    workersDev: false,
+    previewUrls: false,
 
-  "assets": {
-    "directory": ".svelte-kit/cloudflare",
-    "binding": "ASSETS",
-  },
+    domains: ["prick.example.com"],
 
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "prick",
-      "database_id": "<from wrangler d1 create>",
-      "migrations_dir": "drizzle/migrations",
+    observability: { enabled: true, headSamplingRate: 1 },
+
+    env: {
+      ASSETS: bindings.assets(),
+      DB: bindings.d1({ id: "<uuid from cf d1 create>", name: "prick" }),
+      // ...the text bindings above
     },
-  ],
-
-  "observability": { "enabled": true, "head_sampling_rate": 1 },
-}
+  },
+});
 ```
 
-| Setting                 | Why it is what it is                                                                                                                                         |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `workers_dev: false`    | **Non-negotiable.** Access attaches to a hostname. A `*.workers.dev` hostname Access is not in front of serves this Worker with no authentication at all     |
-| `preview_urls: false`   | Same reason, for per-version preview URLs                                                                                                                    |
-| `routes`                | Commented out in the repository. With workers.dev disabled and no route, `wrangler deploy` has nowhere to put the Worker — set this before your first deploy |
-| `database_id`           | A placeholder in the repository. Replace it with the id from `wrangler d1 create`. It is not a secret                                                        |
-| `assets.directory`      | Served **without invoking the Worker**, which is why `packages/app/_headers` exists                                                                          |
-| `head_sampling_rate: 1` | Sample nothing away. This is an admin console's request volume, not a CDN's, and a dropped log line is a missing answer to "who read that secret"            |
+| Setting               | Why it is what it is                                                                                                                                     |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `workersDev: false`   | **Non-negotiable.** Access attaches to a hostname. A `*.workers.dev` hostname Access is not in front of serves this Worker with no authentication at all |
+| `previewUrls: false`  | Same reason, for per-version preview URLs                                                                                                                |
+| `domains`             | Commented out in the repository. With workers.dev disabled and no domain, the Worker answers at no address — set this before your first deploy           |
+| `DB` `id`             | A placeholder in the repository, shaped like the UUID a real id is. Replace it with the `uuid` from `cf d1 create`. It is not a secret                   |
+| `ASSETS`              | Assets are served **without invoking the Worker**, which is why `packages/app/_headers` exists                                                           |
+| `headSamplingRate: 1` | Sample nothing away. This is an admin console's request volume, not a CDN's, and a dropped log line is a missing answer to "who read that secret"        |
 
-CI greps this config for `workers_dev` and `preview_urls` on **every push** and
+There is no `entrypoint`: `@sveltejs/adapter-cloudflare` generates the Worker
+entry, and `vite build` writes the deployable Worker — bundle, assets and the
+resolved configuration — to `packages/app/.cloudflare/output`, which is what
+`cf deploy` uploads. The D1 migrations live in `drizzle/migrations`, passed to
+`cf d1 migrations apply` as `--dir`.
+
+CI greps this config for `workersDev` and `previewUrls` on **every push** and
 fails if either is not explicitly `false` — see
-[Development](/contributing/development#deployment-guard). A hostname
-Cloudflare Access is not attached to serves every secret in the installation to
-the open internet, so this is the one setting worth checking mechanically.
+[Development](/contributing/development#deployment-guard). The e2e harness
+checks the same two settings in the built configuration. A hostname Cloudflare
+Access is not attached to serves every secret in the installation to the open
+internet, so this is the one setting worth checking mechanically.
 
 ## Local development
 
@@ -478,8 +487,8 @@ environment, with redaction on, so a `MASTER_KEY` never lands in a task log:
 _.file = { path = "{{config_root}}/.dev.vars", redact = true }
 ```
 
-Wrangler's own convention is a `.dev.vars` file beside `wrangler.jsonc`, in
-`packages/app/`.
+The Worker under `vite dev` reads a `.dev.vars` file beside
+`cloudflare.config.ts`, in `packages/app/`.
 
 Both paths are covered by `.gitignore`, along with `.dev.vars.*`. Copy the
 committed example — the one filename the ignore rule lets through — and fill it
@@ -502,12 +511,37 @@ production key has made every laptop a production credential.
 ### Bindings in `vite dev`
 
 Real Cloudflare bindings during `mise run dev` come from
-`@sveltejs/adapter-cloudflare`'s `platformProxy`, which reads `wrangler.jsonc`
-and runs the same miniflare that `wrangler dev` does. Local D1 state persists
-across restarts.
+`@sveltejs/adapter-cloudflare`, which reads `cloudflare.config.ts` and serves
+them from a local miniflare. Local D1 state persists across restarts in
+`packages/app/.cloudflare/state`, the directory `cf d1 ... --local` uses too, so
 
-`@cloudflare/vite-plugin` is deliberately absent: it and SvelteKit both want to
-own the server environment, and the pairing is unsupported.
+```bash
+pnpm --dir packages/app exec cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --local --dir drizzle/migrations
+```
+
+migrates the database `vite dev` serves. The adapter hands `.dev.vars` to that
+miniflare by way of a copy under `.svelte-kit/cloudflare/`, the directory it
+configures the proxy from; `vite.config.ts` refreshes the copy each time the dev
+server starts.
+
+### `vite preview`
+
+`pnpm --dir packages/app run preview` serves the Build Output in workerd, the
+way it deploys. It fills a binding from `.dev.vars` only when
+`cloudflare.config.ts` declares that binding as a secret, and the committed
+config declares none: the deployment's secrets live on the Worker, and a
+declared secret would make `cf deploy` refuse to deploy without it. So a local
+preview has no `MASTER_KEY` and answers every request with
+`SERVER_MISCONFIGURED` unless you add the declaration to `env` locally, and do
+not commit it:
+
+```ts title="packages/app/cloudflare.config.ts"
+MASTER_KEY: bindings.secret(),
+```
+
+`mise run demo` needs none of this. It runs the same Build Output through
+`vite preview` from a copy whose configuration declares the secrets its own
+`.dev.vars` supplies, and signs you in.
 
 No Cloudflare account is needed for local development.
 

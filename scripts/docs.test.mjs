@@ -135,7 +135,7 @@ describe('the hostname', () => {
   // serves keeps the site out of the index, and a route nothing advertises is
   // a hostname no reader is sent to. The comments in both config files say
   // "do both in the same commit"; this is what makes that mechanical.
-  test('is stated identically by the script, Astro and wrangler', () => {
+  test('is stated identically by the script, Astro and cloudflare.config.ts', () => {
     const { host } = new URL(DOCS_URL);
 
     assert.match(
@@ -145,20 +145,20 @@ describe('the hostname', () => {
     );
 
     assert.match(
-      repoFile('packages', 'docs', 'wrangler.jsonc'),
-      new RegExp(`"pattern": "${literal(host)}", "custom_domain": true`),
-      `wrangler.jsonc must route ${host} as a custom domain`,
+      repoFile('packages', 'docs', 'cloudflare.config.ts'),
+      new RegExp(`^\\s*domains: \\["${literal(host)}"\\],$`, 'm'),
+      `cloudflare.config.ts must serve ${host} as its only custom domain`,
     );
   });
 
   // NOT the app's security argument -- this Worker has nothing to expose. A
   // second hostname serving byte-identical pages is a duplicate of every
   // canonical URL on the site, and one more address a stale copy is linked
-  // from. With these off, the route above is the only place a deploy can land.
+  // from. With these off, the domain above is the only place a deploy can land.
   test('is the only hostname: workers.dev and preview URLs are off', () => {
-    const config = repoFile('packages', 'docs', 'wrangler.jsonc');
-    assert.match(config, /^\s*"workers_dev": false,$/m);
-    assert.match(config, /^\s*"preview_urls": false,$/m);
+    const config = repoFile('packages', 'docs', 'cloudflare.config.ts');
+    assert.match(config, /^\s*workersDev: false,$/m);
+    assert.match(config, /^\s*previewUrls: false,$/m);
   });
 });
 

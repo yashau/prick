@@ -4,16 +4,18 @@
  * ---------------------------------------------------------------------------
  * WHAT RUNS THE APPLICATION
  * ---------------------------------------------------------------------------
- * `wrangler dev` against the real build output -- the same `workerd` and the
- * same `miniflare`-backed D1 the unit suite uses, with the SvelteKit half
- * present, which the unit suite deliberately does without. So this suite is the
- * only place the Hono API, the admin UI, the assets runtime, `static/_headers`
+ * `vite preview` against the real Build Output -- `@cloudflare/vite-plugin`
+ * running the deployable Worker in the same `workerd` and the same
+ * `miniflare`-backed D1 the unit suite uses, with the SvelteKit half present,
+ * which the unit suite deliberately does without. So this suite is the
+ * only place the Hono API, the admin UI, the assets runtime, `_headers`
  * and the SvelteKit CSP are all in the same process at once.
  *
  * ---------------------------------------------------------------------------
  * THE ORDER MATTERS
  * ---------------------------------------------------------------------------
- * Migrations and the SQL seed run BEFORE `wrangler dev` starts. Two processes
+ * Migrations and the SQL seed run BEFORE the preview server starts, through
+ * `cf d1 ... --local` against the same state directory the server then opens. Two processes
  * writing one SQLite file is a race with no upside here: everything a spec
  * needs after boot it can create through the API, which is the path that
  * encrypts values properly and writes the audit rows.
@@ -24,18 +26,25 @@
  * Every child is `node <path-to-bin.js>` rather than the `.cmd` shim, because
  * `child_process.spawn` refuses `.cmd` without `shell: true` since the fix for
  * CVE-2024-24576 -- and `shell: true` on a path containing a space is its own
- * problem. Termination goes through `taskkill /T` because `wrangler dev` is a
- * Node process that spawns `workerd`, and killing only the parent leaves the
+ * problem. Termination goes through `taskkill /T` because the preview server is
+ * a Node process that spawns `workerd`, and killing only the parent leaves the
  * port held and the next run failing to bind.
  */
 
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:net";
 import { once } from "node:events";
-import { appendFile, mkdir, rm } from "node:fs/promises";
+import { appendFile, mkdir, readFile, rm } from "node:fs/promises";
 import { appendFileSync, createWriteStream } from "node:fs";
 
-import { APP_ROOT, PATHS, WORK_ROOT } from "./paths";
+import {
+  APP_ROOT,
+  CLOUDFLARE_WORKER,
+  PATHS,
+  PRIMARY_WORKER,
+  WORK_ROOT,
+  type WorkerTarget,
+} from "./paths";
 
 /** `node <script> <args…>`, inheriting a filtered environment. */
 function runNode(
@@ -51,7 +60,7 @@ function runNode(
     /*
      * POSIX only, and only for the dev server -- see `killTree`. A detached
      * child leads its own process group, which is the only handle POSIX offers
-     * on "wrangler AND the workerd it spawned". `detached` on Windows means
+     * on "the preview server AND the workerd it spawned". `detached` on Windows means
      * something else entirely (a new console), so it is never set there; that
      * platform gets `taskkill /T` instead.
      */
@@ -85,7 +94,8 @@ async function runToCompletion(
 // ---------------------------------------------------------------------------
 
 /**
- * `vite build` in `packages/app`, producing `.svelte-kit/cloudflare`.
+ * `vite build` in `packages/app`, producing the Build Output in
+ * `.cloudflare/output`.
  *
  * Invoked directly rather than through `pnpm --filter`, so the suite does not
  * depend on a package manager being resolvable from wherever it was started.
@@ -104,11 +114,12 @@ export async function buildWorker(): Promise<void> {
  * Turn one specific, likely, and thoroughly confusing build failure into a
  * sentence.
  *
- * `@sveltejs/adapter-cloudflare` clears `.svelte-kit/cloudflare` before writing
- * to it, and on Windows that fails with `EPERM` while ANY process holds the
- * directory open. The process that holds it is almost always a `pnpm dev` or a
- * `wrangler dev` the developer left running in another terminal -- miniflare
- * opens the assets directory named in `wrangler.jsonc` and keeps it open.
+ * `@sveltejs/adapter-cloudflare` clears `.cloudflare/output` before writing to
+ * it, and on Windows that fails with `EPERM` while ANY process holds the
+ * directory open. The process that holds it is almost always a `vite preview`
+ * or a `mise run demo` the developer left running in another terminal --
+ * miniflare keeps the assets directory it serves open for as long as it is
+ * serving.
  *
  * The raw failure is a rolldown stack trace with a `\\?\C:\…` path in it and no
  * indication that another process is involved at all, so it reads as a
@@ -120,10 +131,10 @@ function diagnoseBuildFailure(error: unknown): string {
   if (!text.includes("EPERM") || !text.includes("cloudflare")) return text;
 
   return [
-    "The build could not clear packages/app/.svelte-kit/cloudflare: another process is",
-    "holding it open. That is almost always a `pnpm dev` or a `wrangler dev` running in",
-    "another terminal -- miniflare keeps the assets directory named in wrangler.jsonc open",
-    "for as long as it is serving.",
+    "The build could not clear packages/app/.cloudflare/output: another process is",
+    "holding it open. That is almost always a `vite preview` or a `mise run demo` running",
+    "in another terminal -- miniflare keeps the assets directory it serves open for as",
+    "long as it is serving.",
     "",
     "Stop it and run the suite again. PRICK_E2E_SKIP_BUILD=1 will reuse whatever is already",
     "built, which is fine for an inner loop and is NOT a cold start.",
@@ -137,62 +148,42 @@ function diagnoseBuildFailure(error: unknown): string {
 // ---------------------------------------------------------------------------
 
 /**
- * One Worker the harness runs: its config, its D1 state, the directory Wrangler
- * runs in (where it finds `.dev.vars`), and the log its `wrangler dev` writes.
- *
- * Two exist. `PRIMARY_WORKER` is the one every spec talks to by default and has
- * no Cloudflare API token; `CLOUDFLARE_WORKER` manages service tokens against
- * the fake Cloudflare API. Separate state means neither sees the other's rows.
+ * `cf` with telemetry off and no prompts, for `--local` commands against one
+ * Worker's state directory -- the same directory its preview server opens.
  */
-export interface WorkerTarget {
-  config: string;
-  persist: string;
-  cwd: string;
-  log: string;
+function runCf(label: string, target: WorkerTarget, args: string[]): Promise<string> {
+  return runToCompletion(label, PATHS.cfBin, [...args, "--local", "--persist-to", target.persist], {
+    cwd: target.root,
+    env: { CI: "1", CF_SEND_TELEMETRY: "false" },
+  });
 }
 
-export const PRIMARY_WORKER: WorkerTarget = {
-  config: PATHS.workerConfig,
-  persist: PATHS.persist,
-  cwd: WORK_ROOT,
-  log: PATHS.devLog,
-};
-
-export const CLOUDFLARE_WORKER: WorkerTarget = {
-  config: PATHS.cloudflareWorkerConfig,
-  persist: PATHS.cloudflarePersist,
-  cwd: PATHS.cloudflareRoot,
-  log: PATHS.cloudflareDevLog,
-};
-
-const wranglerArgs = (target: WorkerTarget, extra: string[]): string[] => [
-  ...extra,
-  "--config",
-  target.config,
-  "--persist-to",
-  target.persist,
-];
-
-export async function applyMigrations(target: WorkerTarget = PRIMARY_WORKER): Promise<void> {
-  await runToCompletion(
-    "wrangler d1 migrations apply",
-    PATHS.wranglerBin,
-    wranglerArgs(target, ["d1", "migrations", "apply", "prick", "--local"]),
-    { cwd: target.cwd, env: { CI: "1" } },
-  );
+export async function applyMigrations(target: WorkerTarget, database: string): Promise<void> {
+  await runCf("cf d1 migrations apply", target, [
+    "d1",
+    "migrations",
+    "apply",
+    database,
+    "--dir",
+    PATHS.migrations,
+  ]);
 }
 
-export async function applySeed(target: WorkerTarget = PRIMARY_WORKER): Promise<void> {
-  await runToCompletion(
-    "wrangler d1 execute (seed)",
-    PATHS.wranglerBin,
-    wranglerArgs(target, ["d1", "execute", "prick", "--local", "--file", PATHS.seedSql]),
-    { cwd: target.cwd, env: { CI: "1" } },
-  );
+export async function applySeed(target: WorkerTarget, database: string): Promise<void> {
+  // As a JSON `--body` rather than `--sql`: the file opens with `--` comment
+  // lines, which an argument parser reads as flags.
+  const sql = await readFile(PATHS.seedSql, "utf8");
+  await runCf("cf d1 raw (seed)", target, [
+    "d1",
+    "raw",
+    database,
+    "--body",
+    JSON.stringify({ sql }),
+  ]);
 }
 
 // ---------------------------------------------------------------------------
-// The dev server
+// The preview server
 // ---------------------------------------------------------------------------
 
 export interface DevServer {
@@ -210,7 +201,7 @@ export async function findFreePort(): Promise<number> {
 
   const address = server.address();
   if (address === null || typeof address === "string") {
-    throw new Error("Could not reserve a port for wrangler dev.");
+    throw new Error("Could not reserve a port for the preview server.");
   }
 
   const { port } = address;
@@ -224,7 +215,7 @@ export async function findFreePort(): Promise<number> {
 }
 
 /**
- * Start `wrangler dev` and wait for it to answer `/api/v1/health`.
+ * Start one Worker's preview server and wait for it to answer `/api/v1/health`.
  *
  * The harness certificate is trusted through two variables, and the pair is
  * the entire reason the Access harness works: it is what lets `jwks.ts` fetch
@@ -239,10 +230,16 @@ export async function findFreePort(): Promise<number> {
  *                        contents of this file -- and that list is what the
  *                        outbound fetch trusts there.
  *
- * It is scoped to this child. Nothing outside the run's `wrangler dev` has its
- * trust store altered, and the certificate expires in two days regardless.
+ * It is scoped to this child. Nothing outside the run's preview servers has
+ * its trust store altered, and the certificate expires in two days regardless.
+ *
+ * `CLOUDFLARE_DEV_REGISTRY_PATH` moves miniflare's dev registry -- where every local
+ * Worker announces itself to the others -- from the per-user default into the
+ * Worker's own directory, so a run neither sees nor disturbs a developer's
+ * other local Workers, and the two Workers here, which share a name, do not
+ * overwrite each other's entry.
  */
-export async function startDevServer(options: {
+export async function startPreviewServer(options: {
   port: number;
   certificatePath: string;
   target?: WorkerTarget;
@@ -252,41 +249,26 @@ export async function startDevServer(options: {
   const log = createWriteStream(devLog, { flags: "a" });
 
   /*
-   * The inspector port is chosen here, never left to wrangler.
+   * The inspector port is chosen here, never left to the plugin.
    *
-   * Wrangler's own inspector proxy binds it (the `direct:1:default` socket),
-   * and its default is a fixed 9229. Two `wrangler dev` processes booting at
-   * once both see 9229 free, both claim it, and the loser exits with
-   * `Address already in use (socket "direct:1:default")` before it is ready.
-   * `--port` and `--inspector-port` are the two ports `wrangler dev` takes as
-   * flags; every other socket it opens asks the OS for an ephemeral one. Giving
-   * each process both is what lets the suite run two side by side.
+   * Left alone, `@cloudflare/vite-plugin` starts at 9229 and takes the first
+   * port it finds free. Two preview servers booting at once can both see the
+   * same port free, both claim it, and the loser fails before it is ready.
+   * Giving each server both of its ports is what lets the suite run two side
+   * by side; every other socket asks the OS for an ephemeral one.
    */
   const inspectorPort = await findFreePort();
 
   const child = runNode(
-    PATHS.wranglerBin,
-    wranglerArgs(target, [
-      "dev",
-      "--local",
-      "--ip",
-      "127.0.0.1",
-      "--port",
-      String(options.port),
-      "--inspector-port",
-      String(inspectorPort),
-      "--log-level",
-      "info",
-    ]),
+    PATHS.previewServer,
+    [target.root, String(options.port), String(inspectorPort), target.persist],
     {
-      cwd: target.cwd,
+      cwd: target.root,
       env: {
         SSL_CERT_FILE: options.certificatePath,
         NODE_EXTRA_CA_CERTS: options.certificatePath,
-        // Wrangler prints a survey prompt and checks for updates otherwise,
-        // neither of which belongs in a test run's first ten seconds.
+        CLOUDFLARE_DEV_REGISTRY_PATH: target.registry,
         CI: "1",
-        WRANGLER_SEND_METRICS: "false",
       },
       // So `killTree` can reach `workerd` and not just its parent.
       detached: true,
@@ -301,34 +283,21 @@ export async function startDevServer(options: {
   /*
    * This listener outlives the boot loop below, and that is the point.
    *
-   * It used to exist only to break the readiness wait, so nothing was watching
-   * once the suite started. When the server then died mid-run -- which it did,
-   * on Linux, roughly twenty tests in -- every remaining spec failed with
-   * `net::ERR_CONNECTION_REFUSED` and all three attempts of each retry failed
-   * the same way. Seventy identical failures, none of them naming the actual
-   * event, and `wrangler dev`'s own log ends wherever it happened to end.
+   * If the server dies mid-run, every remaining spec fails with
+   * `net::ERR_CONNECTION_REFUSED` and every retry fails the same way: dozens of
+   * identical failures, none of them naming the actual event, and the server's
+   * own log ends wherever it happened to end.
    *
    * So record the death where the evidence already is, with the two fields that
    * decide the diagnosis: a `signal` of SIGKILL is the OOM killer, a non-zero
-   * `code` is workerd deciding to stop on its own.
-   *
-   * That death had ONE cause, and it is now fixed rather than watched for. A
-   * single proxied request that failed -- `Network connection lost.`, raised
-   * when a client disconnects mid-upload, which is what Playwright does every
-   * time it closes a page while a form POST is in flight -- was fatal to the
-   * whole dev server, and was reported as `✘ [ERROR]` with an empty message.
-   * `pnpm-workspace.yaml` carries the upstream patch and the full explanation.
-   *
-   * This listener stays regardless. It cost nothing, it is what turned seventy
-   * identical `ERR_CONNECTION_REFUSED` failures into one legible line, and the
-   * next reason the Worker dies will not be that one.
+   * `code` is the server deciding to stop on its own.
    */
   let exited: { code: number | null; signal: NodeJS.Signals | null } | null = null;
   child.once("exit", (code, signal) => {
     exited = { code, signal };
     appendFileSync(
       devLog,
-      `\n# wrangler dev EXITED — code=${String(code)} signal=${String(signal)} at ` +
+      `\n# preview server EXITED — code=${String(code)} signal=${String(signal)} at ` +
         `${new Date().toISOString()}\n`,
     );
   });
@@ -339,13 +308,13 @@ export async function startDevServer(options: {
     if (exited !== null) {
       const { code, signal } = exited as { code: number | null; signal: NodeJS.Signals | null };
       throw new Error(
-        `wrangler dev exited before it was ready (code=${String(code)} signal=${String(signal)}). ` +
+        `The preview server exited before it was ready (code=${String(code)} signal=${String(signal)}). ` +
           `See ${devLog}.`,
       );
     }
 
     if (Date.now() > deadline) {
-      throw new Error(`wrangler dev did not answer ${baseUrl}/api/v1/health. See ${devLog}.`);
+      throw new Error(`The preview server did not answer ${baseUrl}/api/v1/health. See ${devLog}.`);
     }
 
     try {
@@ -364,7 +333,7 @@ export async function startDevServer(options: {
 /**
  * Kill a process and everything it spawned.
  *
- * `wrangler dev` is a Node process that runs `workerd` as a child. Killing only
+ * The preview server is a Node process that runs `workerd` as a child. Killing only
  * the parent leaves `workerd` holding the port, and the next run fails to bind
  * with an error that names neither process.
  *
@@ -375,7 +344,7 @@ export async function startDevServer(options: {
  * Windows and takes the other branch.
  *
  * The child is spawned detached, so it leads a process group and a NEGATIVE pid
- * signals the whole group -- wrangler and the `workerd` under it, together.
+ * signals the whole group -- the server and the `workerd` under it, together.
  * SIGTERM first so miniflare can close its SQLite files cleanly, then SIGKILL if
  * the group is still there, because a teardown that can block forever turns a
  * failing suite into a job timeout with no report attached.
@@ -447,7 +416,7 @@ export async function resetWorkDirectory(): Promise<void> {
     } catch (error) {
       if (attempt === attempts) {
         throw new Error(
-          `Could not clear ${WORK_ROOT} after ${String(attempts)} attempts. A wrangler dev ` +
+          `Could not clear ${WORK_ROOT} after ${String(attempts)} attempts. A preview server ` +
             "from an earlier run is probably still holding it; stop it and try again.",
           { cause: error },
         );
@@ -457,6 +426,8 @@ export async function resetWorkDirectory(): Promise<void> {
   }
 
   await mkdir(PATHS.storage, { recursive: true });
-  await mkdir(PATHS.cloudflareRoot, { recursive: true });
-  await appendFile(PATHS.devLog, `# wrangler dev — ${new Date().toISOString()}\n`);
+  for (const target of [PRIMARY_WORKER, CLOUDFLARE_WORKER]) {
+    await mkdir(target.root, { recursive: true });
+    await appendFile(target.log, `# vite preview — ${new Date().toISOString()}\n`);
+  }
 }

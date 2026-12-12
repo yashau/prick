@@ -61,8 +61,8 @@ export const TAG_GLOB = tagGlob(TAG_PREFIX);
  * Where the site is served from.
  *
  * Three files have to agree on this, and each states it in a different
- * language: the `routes` block in packages/docs/wrangler.jsonc is what puts
- * the Worker on the hostname, `site` in packages/docs/astro.config.ts is what
+ * language: `domains` in packages/docs/cloudflare.config.ts is what puts the
+ * Worker on the hostname, `site` in packages/docs/astro.config.ts is what
  * the built pages advertise as canonical, and this is what a cut prints and
  * writes into the tag annotation.
  *

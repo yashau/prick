@@ -50,7 +50,7 @@ In scope:
 
 Out of scope:
 
-- Anyone who can run `wrangler deploy` against your account, or who can read
+- Anyone who can run `cf deploy` against your account, or who can read
   the `MASTER_KEY` Worker secret. They can decrypt everything by design. This is
   stated plainly rather than defended against, because it cannot be defended
   against: it is the same authority that installed the application.

@@ -227,7 +227,7 @@ describe("normaliseBaseUrl", () => {
     assert.throws(() => normaliseBaseUrl("http://secrets.example.com"), ConfigError);
   });
 
-  test("allows plaintext http to loopback, for `wrangler dev`", () => {
+  test("allows plaintext http to loopback, for a local `vite dev`", () => {
     assert.equal(normaliseBaseUrl("http://localhost:8787"), "http://localhost:8787");
     assert.equal(normaliseBaseUrl("http://127.0.0.1:8787/"), "http://127.0.0.1:8787");
   });

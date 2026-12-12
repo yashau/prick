@@ -196,7 +196,7 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
  * this server sends on every request is a long-lived Cloudflare Access service
  * token; putting one on the wire in the clear to a remote host is not a
  * configuration choice, it is a disclosure. Loopback is exempt so that
- * `wrangler dev` works.
+ * a local `vite dev` or `vite preview` works.
  *
  * Refuses embedded credentials (`https://user:pass@host`) outright: they would
  * be logged by every proxy in the path and they are not how this API
@@ -227,7 +227,7 @@ export function normaliseBaseUrl(raw: string): string {
   if (url.protocol === "http:" && !loopback) {
     throw new ConfigError(
       "Refusing to use a plaintext http:// URL for a remote host.",
-      "The Access service token is sent on every request. Use https, or point at localhost for a local `wrangler dev`.",
+      "The Access service token is sent on every request. Use https, or point at localhost for a local `vite dev`.",
     );
   }
 

@@ -88,7 +88,7 @@ export function accessCertsUrl(team: string): string {
 
   if (!/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i.test(trimmed)) {
     throw new PrickError("SERVER_MISCONFIGURED", "ACCESS_TEAM is not a valid Access team name.", {
-      hint: 'Set ACCESS_TEAM in wrangler.jsonc to the <team> in "https://<team>.cloudflareaccess.com" and redeploy.',
+      hint: 'Set ACCESS_TEAM in cloudflare.config.ts to the <team> in "https://<team>.cloudflareaccess.com" and redeploy.',
     });
   }
 

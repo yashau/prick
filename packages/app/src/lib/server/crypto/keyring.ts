@@ -116,8 +116,8 @@ export interface SecretsStoreBinding {
  * The bindings this module reads.
  *
  * Declared structurally rather than as `Env` because `MASTER_KEY` is a Worker
- * SECRET: `wrangler types` only knows about `vars` and bindings declared in
- * `wrangler.jsonc`, so it does not appear on the generated `Env` at all. An
+ * SECRET: `cf workers types` only knows about `vars` and bindings declared in
+ * `cloudflare.config.ts`, so it does not appear on the generated `Env` at all. An
  * `Env` argument would typecheck against a type that cannot describe the thing
  * being read.
  */
@@ -181,7 +181,7 @@ export async function loadMasterMaterial(env: MasterKeyEnv): Promise<MasterMater
   if (active === undefined || active.trim() === "") {
     throw new MasterKeyConfigError(
       "MASTER_KEY is not set. Generate one with `openssl rand -base64 32` and " +
-        "install it with `wrangler secret put MASTER_KEY`.",
+        "install it with `cf workers secrets update MASTER_KEY`.",
     );
   }
 

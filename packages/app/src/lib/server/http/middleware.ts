@@ -89,9 +89,9 @@ export const keyring: MiddlewareHandler<{
   Bindings: Env;
   Variables: KeyringVariables;
 }> = async (c, next) => {
-  // `MASTER_KEY` is a Worker SECRET, so `wrangler types` does not put it on
+  // `MASTER_KEY` is a Worker SECRET, so `cf workers types` does not put it on
   // `Env` -- it only knows about `vars` and bindings declared in
-  // wrangler.jsonc. `MasterKeyEnv` is structural for exactly this reason.
+  // cloudflare.config.ts. `MasterKeyEnv` is structural for exactly this reason.
   const ring = await getKeyring(c.env as unknown as MasterKeyEnv);
 
   // Parsed here rather than per route, and parsed AFTER the ring: a bad numeric
@@ -130,7 +130,7 @@ export const bodyLimit: MiddlewareHandler<{
         "PAYLOAD_TOO_LARGE",
         `The request body exceeds the ${String(maxSize)} byte limit.`,
         {
-          hint: "Split the write, or raise BODY_MAX_BYTES in wrangler.jsonc. A bulk write must still fit inside ENV_MAX_SECRETS.",
+          hint: "Split the write, or raise BODY_MAX_BYTES in cloudflare.config.ts. A bulk write must still fit inside ENV_MAX_SECRETS.",
           detail: { limit: maxSize },
         },
       );
@@ -241,7 +241,7 @@ function mediaTypeOf(header: string): string {
  * `URL.origin` is the right thing to compare against and not an approximation
  * of one: it keeps a non-default port and drops a default one, which is exactly
  * how a browser spells `Origin`. That is what makes the check hold on
- * `http://localhost:8787` under `wrangler dev` as well as on production https,
+ * `http://127.0.0.1:<port>` under `vite preview` as well as on production https,
  * and the e2e suite exercises the former through a real browser.
  *
  * MEDIA TYPE. Belt to the origin check's braces, and independently a bug fix:

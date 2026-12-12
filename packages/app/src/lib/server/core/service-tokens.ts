@@ -279,7 +279,7 @@ export async function requireInstance(ctx: CoreContext): Promise<string> {
   const instance = await readInstanceId(ctx.db);
   if (instance === null) {
     throw new PrickError("SERVER_MISCONFIGURED", "This database has no instance id.", {
-      hint: "Apply the D1 migrations (`wrangler d1 migrations apply`); one of them writes the instance row.",
+      hint: "Apply the D1 migrations (`cf d1 migrations apply`); one of them writes the instance row.",
     });
   }
   return instance;

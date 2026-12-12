@@ -2,15 +2,15 @@
  * Cold start, every run.
  *
  * Nothing about this suite assumes prepared state. It builds the Worker, makes
- * a keypair and a certificate, starts a mock Access origin, writes a Wrangler
- * configuration derived from the real one, creates an empty D1, migrates it,
- * seeds it, boots `wrangler dev`, mints a token per role, PROVES each token is
- * accepted, and only then lets a spec run.
+ * a keypair and a certificate, starts a mock Access origin, stages a copy of the
+ * Build Output per Worker with a configuration derived from the built one,
+ * creates an empty D1, migrates it, seeds it, boots `vite preview`, mints a
+ * token per role, PROVES each token is accepted, and only then lets a spec run.
  *
  * ---------------------------------------------------------------------------
  * THE HARD PART, AND HOW IT IS SOLVED
  * ---------------------------------------------------------------------------
- * There is no Cloudflare Access in front of `wrangler dev`, and the application
+ * There is no Cloudflare Access in front of a local server, and the application
  * has no bypass -- correctly, because a "skip verification locally" flag is a
  * code path in the shipped Worker whose purpose is to accept an unverified
  * identity.
@@ -22,7 +22,7 @@
  *   2. serve its public half as a real JWKS from a real HTTPS origin;
  *   3. point `ACCESS_CERTS_URL` at that origin;
  *   4. make `workerd` trust the origin's certificate by setting
- *      `SSL_CERT_FILE` and `NODE_EXTRA_CA_CERTS` on the `wrangler dev` child;
+ *      `SSL_CERT_FILE` and `NODE_EXTRA_CA_CERTS` on the preview server child;
  *   5. mint genuine Access-shaped JWTs with the private half.
  *
  * `verifyAccessJwt` then runs completely unmodified: it fetches the JWKS over
@@ -61,18 +61,17 @@ import {
 } from "./harness/constants";
 import { writeHandoff, type Handoff } from "./harness/handoff";
 import { startJwksOrigin } from "./harness/jwks-origin";
-import { PATHS, storageStatePath } from "./harness/paths";
+import { CLOUDFLARE_WORKER, PATHS, PRIMARY_WORKER, storageStatePath } from "./harness/paths";
 import {
   applyMigrations,
   applySeed,
   buildWorker,
-  CLOUDFLARE_WORKER,
   findFreePort,
   killTree,
   resetWorkDirectory,
-  startDevServer,
+  startPreviewServer,
 } from "./harness/processes";
-import { buildDevVars, buildWorkerConfig } from "./harness/worker-config";
+import { databaseId, stageWorker } from "./harness/worker-config";
 
 function note(message: string): void {
   process.stdout.write(`[e2e] ${message}\n`);
@@ -86,7 +85,7 @@ export default async function globalSetup(_config: FullConfig): Promise<() => Pr
   /*
    * The build is not optional.
    *
-   * `wrangler dev` serves `.svelte-kit/cloudflare`, so a suite that reused
+   * The preview server runs the Build Output, so a suite that reused
    * whatever was on disk would be testing an arbitrary previous commit. The
    * escape hatch exists for the inner loop only, and is named so that its use
    * is visible in a failure report.
@@ -115,9 +114,12 @@ export default async function globalSetup(_config: FullConfig): Promise<() => Pr
   });
   note(`fake Cloudflare API at ${cloudflareApi.baseUrl}`);
 
-  // --- Worker configuration, derived from the deployed one -----------------
-  await writeFile(PATHS.workerConfig, await buildWorkerConfig({ certsUrl: jwks.certsUrl }), "utf8");
-  await writeFile(PATHS.devVars, buildDevVars(MASTER_KEY), "utf8");
+  // --- One directory per Worker, its configuration derived from the build --
+  const primaryConfig = await stageWorker(
+    PRIMARY_WORKER,
+    { certsUrl: jwks.certsUrl },
+    { MASTER_KEY },
+  );
 
   /*
    * The second Worker: identical, plus a Cloudflare account and API token
@@ -125,31 +127,36 @@ export default async function globalSetup(_config: FullConfig): Promise<() => Pr
    * unconfigured state is what every other spec sees and the service tokens
    * spec can assert on both.
    */
-  await writeFile(
-    PATHS.cloudflareWorkerConfig,
-    await buildWorkerConfig({
+  const cloudflareConfig = await stageWorker(
+    CLOUDFLARE_WORKER,
+    {
       certsUrl: jwks.certsUrl,
       extraVars: { CF_ACCOUNT_ID, CF_API_BASE_URL: cloudflareApi.baseUrl },
-    }),
-    "utf8",
+    },
+    { MASTER_KEY, CF_API_TOKEN },
   );
-  await writeFile(PATHS.cloudflareDevVars, buildDevVars(MASTER_KEY, { CF_API_TOKEN }), "utf8");
 
   // --- An empty D1 per Worker, migrated and seeded, BEFORE anything opens it
   note("applying migrations …");
-  await Promise.all([applyMigrations(), applyMigrations(CLOUDFLARE_WORKER)]);
+  await Promise.all([
+    applyMigrations(PRIMARY_WORKER, databaseId(primaryConfig)),
+    applyMigrations(CLOUDFLARE_WORKER, databaseId(cloudflareConfig)),
+  ]);
   note("applying e2e/seed.sql …");
-  await Promise.all([applySeed(), applySeed(CLOUDFLARE_WORKER)]);
+  await Promise.all([
+    applySeed(PRIMARY_WORKER, databaseId(primaryConfig)),
+    applySeed(CLOUDFLARE_WORKER, databaseId(cloudflareConfig)),
+  ]);
 
   // --- The Workers ---------------------------------------------------------
   const port = await findFreePort();
   const cloudflarePort = await findFreePort();
   note(
-    `starting wrangler dev on ports ${String(port)} and ${String(cloudflarePort)} (service tokens) …`,
+    `starting vite preview on ports ${String(port)} and ${String(cloudflarePort)} (service tokens) …`,
   );
   const booted = await Promise.allSettled([
-    startDevServer({ port, certificatePath: PATHS.certificate }),
-    startDevServer({
+    startPreviewServer({ port, certificatePath: PATHS.certificate }),
+    startPreviewServer({
       port: cloudflarePort,
       certificatePath: PATHS.certificate,
       target: CLOUDFLARE_WORKER,

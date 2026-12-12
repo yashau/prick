@@ -223,9 +223,9 @@ async function createContext(request: Request, requestId: string): Promise<CoreC
   const now = Date.now();
 
   try {
-    // `MASTER_KEY` is a Worker SECRET, so `wrangler types` does not put it on
+    // `MASTER_KEY` is a Worker SECRET, so `cf workers types` does not put it on
     // `Env` -- it only knows about `vars` and bindings declared in
-    // wrangler.jsonc. `MasterKeyEnv` is structural for exactly this reason.
+    // cloudflare.config.ts. `MasterKeyEnv` is structural for exactly this reason.
     const keyring = await getKeyring(env as unknown as MasterKeyEnv);
     const config = loadRuntimeConfig(env);
 

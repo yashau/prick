@@ -29,7 +29,7 @@ permissions:
   contents: read
 
 # Docs releases serialise but are never cancelled. There is no migration step to
-# be interrupted here, but `wrangler deploy` uploads the asset manifest and then
+# be interrupted here, but `cf deploy` uploads the asset manifest and then
 # the assets themselves; killing a run between the two publishes a version whose
 # manifest references assets that were never uploaded.
 concurrency:
@@ -113,22 +113,15 @@ jobs:
 
       # Where this release is served, DERIVED rather than restated:
       # scripts/docs.mjs exports the one constant, and scripts/docs.test.mjs ties
-      # it to the `routes` block in packages/docs/wrangler.jsonc and to `site` in
+      # it to `domains` in packages/docs/cloudflare.config.ts and to `site` in
       # its astro.config.ts. So this is not a fourth place to keep in step -- it
       # is the same statement, read.
       #
-      # It is used INSTEAD OF wrangler-action's `deployment-url`, not as a
-      # fallback for it. That output is scraped out of the deploy log, and for a
-      # Worker on a custom domain the line it finds is a trigger DESCRIPTION
-      # rather than a URL: docs-v2026.901.0 reported
-      #
-      #   docs.getprick.dev (custom domain)
-      #
-      # which GitHub then refused as an environment URL, and which landed in that
-      # release's notes verbatim. Preferring it whenever it is non-empty was
-      # therefore worse than not consulting it at all: it is non-empty and wrong.
-      # The route in wrangler.jsonc is the only place a deploy can land, so the
-      # configured hostname is a fact about this release, not a guess at one.
+      # The deploy step does not report a URL of its own, and for a Worker on a
+      # custom domain the hostname it would print is a trigger description, not a
+      # URL. The domain in cloudflare.config.ts is the only place a deploy can
+      # land, so the configured hostname is a fact about this release, not a
+      # guess at one.
       #
       # No dependencies are involved: scripts/docs.mjs imports scripts/version.mjs
       # and nothing else, so this runs before the install below would matter.
@@ -149,7 +142,7 @@ jobs:
       - name: Build
         run: pnpm --filter @prick/docs run build
 
-      # Fail loudly if the build produced nothing. `wrangler deploy` on an empty
+      # Fail loudly if the build produced nothing. `cf deploy` on an empty
       # assets directory succeeds and replaces a working site with a blank one,
       # so the emptiness has to be caught here rather than discovered by a
       # reader.
@@ -174,15 +167,20 @@ jobs:
           fi
           echo "pages=${pages}" >> "$GITHUB_OUTPUT"
 
+      # `cf deploy dist` turns the verified `dist/` into assets-only Build Output
+      # with the Worker settings from packages/docs/cloudflare.config.ts -- the
+      # name, the custom domain, workers.dev and preview URLs off, the 404 page --
+      # and uploads it. It uploads what was verified above and builds nothing.
+      #
+      # No `--force`: if the Worker was changed outside this workflow, the deploy
+      # stops and says so rather than overwriting it from CI.
       - name: Deploy
-        id: deploy
-        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: packages/docs
-          packageManager: pnpm
-          command: deploy
+        working-directory: packages/docs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_SEND_TELEMETRY: "false"
+        run: pnpm exec cf deploy dist
 
       - name: Summary
         env:
