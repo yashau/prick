@@ -87,6 +87,23 @@ skills:
   dirs: []
 
 # -----------------------------------------------------------------------------
+# A deprecated release we resolve knowingly. pnpm reports every deprecated
+# package it resolves; an entry here acknowledges one exact version, so the
+# report stays quiet for it and still fires for anything newly deprecated,
+# including a later release of the same package.
+#
+#   node-domexception 1.0.0
+#     Deprecated because Node ships `DOMException` itself. It arrives through
+#     `wrangler -> cloudflare 5.2.0 -> formdata-node 4`, which imports it
+#     unconditionally; the package hands back Node's own global when one
+#     exists. wrangler's latest release, 4.173.1, still pins cloudflare 5.2.0.
+#
+# Delete the entry once the graph stops resolving that version.
+# -----------------------------------------------------------------------------
+allowedDeprecatedVersions:
+  node-domexception: 1.0.0
+
+# -----------------------------------------------------------------------------
 # One version of the toolchain, workspace-wide.
 #
 # Referenced from package.json as `"typescript": "catalog:"`. Two packages
