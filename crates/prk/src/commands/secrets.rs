@@ -413,12 +413,16 @@ fn remove(
         return Err(CliError::Other("cancelled".to_owned()));
     }
 
-    let result = context.block_on(ops::write_secrets(
-        context.client(),
-        project,
-        environment,
-        &BatchRequest { delete: vec![key], reason, ..BatchRequest::default() },
-    ))?;
+    // The key goes as typed, inside the grammar or not: a key an older release
+    // stored outside it can only be removed by naming it exactly.
+    let result = context
+        .block_on(ops::write_secrets(
+            context.client(),
+            project,
+            environment,
+            &BatchRequest { delete: vec![key], reason, ..BatchRequest::default() },
+        ))
+        .map_err(|err| crate::error::delete_refusal(err, key))?;
 
     if global.json {
         out.json(&serde_json::json!({ "deleted": key, "rev": result.rev }));

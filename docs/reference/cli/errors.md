@@ -89,6 +89,7 @@ Scripts branch on these, so a value keeps its meaning for good.
 | 11   | Request rejected as invalid                          |
 | 12   | The response is too large to read                    |
 | 13   | Output could not be written to stdout in full        |
+| 14   | The export holds a key outside the key-name grammar  |
 
 [`prk run`](/reference/cli/run) adds two more, matching what a shell uses for
 the same conditions: **127** when the command was not found, **126** when it was
@@ -144,6 +145,7 @@ Codes the client raises itself, rather than reading off a response:
 | ------------------------ | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `UNREPRESENTABLE_OUTPUT` | 9           | A value contains a control character the chosen format cannot encode                                                                          |
 | `TRUNCATED_OUTPUT`       | 13          | stdout would not take the whole answer: a reader closed early on secret material, or the write failed for any reason other than a closed pipe |
+| `INVALID_STORED_KEY`     | 14          | The export holds a key outside the key-name grammar, so nothing was written                                                                   |
 | `INVALID_SCOPE`          | 11          | A scope string could not be parsed                                                                                                            |
 | `REDIRECT_UNREADABLE`    | 11          | What was pasted to complete a login carried no authorization response                                                                         |
 | `UNSAFE_ENVIRONMENT`     | 11          | A secret's name is one the loader interprets, and `--allow-unsafe-env` was not given                                                          |
@@ -432,6 +434,30 @@ Nothing else in the taxonomy changes number when a pipe breaks. Its two
 neighbours are both about something else: exit 9 is a value that cannot be
 encoded, and exit 12 is a response too large to read — a size problem at the
 other end of the run, on the way in rather than on the way out.
+
+### `INVALID_STORED_KEY` (exit 14)
+
+The environment holds a key that is not a valid key name, such as `API-KEY` or
+`app.name`. App releases up to 2026.1119.0 stored the keys of a JSON import
+without checking them; every later release refuses such a key on every write.
+`prk secrets download` writes nothing, in any format, because `env` and `shell`
+write a key as syntax: `export A;id;B='v'` is a command under `eval`. The
+message lists every such key:
+
+```
+error: the export holds keys that are not valid key names: "API-KEY", "app.name"; refusing to write any of it
+```
+
+Remove each one, quoting it for your shell:
+
+```bash
+prk secrets rm 'API-KEY' -P api -E production
+```
+
+That needs an app release after 2026.1119.0. An older server checks every key it
+is asked to delete against the grammar and answers `VALIDATION_FAILED` (exit 11),
+and `prk` says so. On any server, `prk secrets upload` of a file without the key
+replaces the environment and removes it.
 
 ### `REDIRECT_UNREADABLE` (exit 11)
 
