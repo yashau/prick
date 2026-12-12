@@ -824,12 +824,12 @@ atomicity, so an oversized write is refused rather than made non-atomic.
 ## Request bodies
 
 | Schema                       | Shape                                                                                                                                                |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `CreateProjectBody`          | `{ slug, name, description? }`                                                                                                                       |
 | `UpdateProjectBody`          | `{ name?, description? }`                                                                                                                            |
 | `CreateEnvironmentBody`      | `{ slug, name, description? }`                                                                                                                       |
-| `BatchBody`                  | `{ mode?: "merge"                                                                                                                                    | "replace" (default "merge"), set?, descriptions?, delete?, expected_rev?, reason? }`          |
-| `ImportBody`                 | `{ format: "env"                                                                                                                                     | "json", content, mode? (default "merge"), dry_run? (default false), expected_rev?, reason? }` |
+| `BatchBody`                  | `{ mode?: "merge" \| "replace" (default "merge"), set?, descriptions?, delete?, expected_rev?, reason? }`                                            |
+| `ImportBody`                 | `{ format: "env" \| "json", content, mode? (default "merge"), dry_run? (default false), expected_rev?, reason? }`                                    |
 | `RollbackBody`               | `{ key, to_version, reason? }`                                                                                                                       |
 | `RenameBody`                 | `{ from, to }`                                                                                                                                       |
 | `RekeyBody`                  | `{ limit }`                                                                                                                                          |
