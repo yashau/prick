@@ -378,6 +378,16 @@ depends = [
 description = "cargo nextest over the workspace"
 run = "cargo nextest run --workspace --all-features --locked"
 
+[tasks."test:rust:system-proxy"]
+description = "Windows only: a client follows the Internet Options proxy (changes that setting while it runs)"
+# Ignored by `test:rust` because it writes the signed-in user's proxy into the
+# registry and puts it back afterwards; CI's Windows job runs it here. The test
+# file compiles to nothing elsewhere, and nextest fails a run that finds no
+# test, so this task fails on Linux and macOS rather than passing vacuously.
+# `--all-features` matches `test:rust`, so after it this reuses its build
+# instead of compiling the dependency tree a second time.
+run = "cargo nextest run --package prick-api --test windows_system_proxy --run-ignored only --all-features --locked"
+
 [tasks."test:doc"]
 description = "Doc tests — nextest cannot run these, so they need their own pass"
 run = "cargo test --workspace --doc --locked"
@@ -468,6 +478,12 @@ flag "--seconds <seconds>" default="600" help="How long to run it"
 '''
 tools = { rust = "nightly-2026-12-07" }
 run = "node scripts/fuzz.mjs --seconds {{ usage.seconds }} {{ usage.target }}"
+
+[tasks."fuzz:minimize"]
+description = "Shrink every working corpus in fuzz/corpus/ to the inputs that cover the same code"
+# CI's nightly run does this before it caches the corpus; see scripts/fuzz.mjs.
+tools = { rust = "nightly-2026-12-07" }
+run = "node scripts/fuzz.mjs --minimize"
 
 # ---------------------------------------------------------------------------
 # DEV / E2E
