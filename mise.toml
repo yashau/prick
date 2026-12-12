@@ -369,7 +369,9 @@ description = "Windows only: a client follows the Internet Options proxy (change
 # registry and puts it back afterwards; CI's Windows job runs it here. The test
 # file compiles to nothing elsewhere, and nextest fails a run that finds no
 # test, so this task fails on Linux and macOS rather than passing vacuously.
-run = "cargo nextest run --package prick-api --test windows_system_proxy --run-ignored only --locked"
+# `--all-features` matches `test:rust`, so after it this reuses its build
+# instead of compiling the dependency tree a second time.
+run = "cargo nextest run --package prick-api --test windows_system_proxy --run-ignored only --all-features --locked"
 
 [tasks."test:doc"]
 description = "Doc tests — nextest cannot run these, so they need their own pass"
