@@ -38,6 +38,13 @@ lockfile = true
 # from this file or they do not come at all.
 not_found_auto_install = false
 
+[settings.cargo]
+# How the cargo backend installs a crate when cargo-binstall is absent: from a
+# release binary mise finds itself (true) or with `cargo install` (false). Its
+# only tool here, cargo-fuzz, builds from crates.io source (see TOOLS), and
+# naming the choice keeps mise 2027.1 from warning that the default will change.
+binstall_native = false
+
 [settings.task]
 # Prefix each line with the task name so parallel fan-out stays readable.
 # (`task_output` at the top level is deprecated since mise 2026.8; the nested
@@ -99,11 +106,13 @@ rust = [
 # release binary, so it is a verified download rather than a source build.
 "github:rust-secure-code/cargo-auditable" = "0.7.8"
 
-# cargo-fuzz drives the libFuzzer targets in fuzz/. No aqua package either, so
-# it comes the same way as cargo-auditable: a prebuilt release binary where the
-# project publishes one, a source build where it does not. It runs on the
-# pinned nightly above -- see the FUZZ section -- rather than a toolchain of its
-# own.
+# cargo-fuzz drives the libFuzzer targets in fuzz/. It has no aqua package, and
+# its releases carry no aarch64 binaries and no checksums file, so the cargo
+# backend builds it from crates.io source, whose checksum cargo verifies. That
+# build ends with cargo's "be sure to add .../bin to your PATH": mise installs
+# into a directory of its own and puts it on PATH itself, after cargo exits. It
+# runs on the pinned nightly above -- see the FUZZ section -- rather than a
+# toolchain of its own.
 "cargo:cargo-fuzz" = "0.13.2"
 
 # ---------------------------------------------------------------------------
