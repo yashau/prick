@@ -142,6 +142,9 @@ depends = ["bootstrap:js", "bootstrap:hooks"]
 
 [tasks."bootstrap:js"]
 description = "Install the pnpm workspace from the lockfile"
+# The install also runs packages/app's `prepare` script, `svelte-kit sync`,
+# which generates the `$app/tsconfig` the app's tsconfig extends. Vitest and
+# vite read that tsconfig too, so every JS task can rely on it after this one.
 run = "pnpm install --frozen-lockfile"
 sources = [
   "package.json",
