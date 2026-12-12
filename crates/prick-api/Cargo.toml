@@ -23,8 +23,9 @@ tokio = { workspace = true }
 zeroize = { workspace = true }
 
 # hyper-util, under reqwest, reads the Windows proxy settings through this.
-# Nothing here calls it; it is named only to hold its version (see the
-# workspace manifest).
+# The library never calls it; it is named here to hold its version (see the
+# workspace manifest), and `tests/windows_system_proxy.rs` writes the settings
+# with it.
 [target.'cfg(windows)'.dependencies]
 windows-registry = { workspace = true }
 
