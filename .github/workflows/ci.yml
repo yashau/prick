@@ -56,6 +56,10 @@ env:
   # the argument here: a malicious release is almost always spotted and pulled
   # inside three days, so declining to run one younger than that turns most of
   # those incidents into a non-event. Bump this to whatever is three days old.
+  #
+  # Every call site also passes `minimum_release_age: ""`. That input chooses a
+  # release when no `version:` is given, so beside the pin it has nothing to
+  # choose, and its default of 24h makes the action log that it was ignored.
   PINNED_MISE_VERSION: "2026.12.5"
 
   # Incremental artefacts are large, never reused across CI runs, and poison the
@@ -238,6 +242,7 @@ jobs:
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
+          minimum_release_age: ""
       - run: mise run fmt:check:rust
 
   rust-lint:
@@ -253,6 +258,7 @@ jobs:
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
+          minimum_release_age: ""
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           # clippy and rustc emit different artefact sets for the same crate;
@@ -293,6 +299,7 @@ jobs:
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
+          minimum_release_age: ""
           # rustup-init refuses to set up beside any other cargo or rustc on
           # PATH, and the restored shims directory holds both. Every step here
           # goes through `mise run`, which needs no shims.
@@ -330,6 +337,7 @@ jobs:
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
+          minimum_release_age: ""
       # No rust-cache: cargo-deny reads Cargo.lock and never touches target/.
       - run: mise run deny
 
@@ -352,6 +360,7 @@ jobs:
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
+          minimum_release_age: ""
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: miri
@@ -393,6 +402,7 @@ jobs:
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
+          minimum_release_age: ""
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: fuzz
@@ -455,6 +465,7 @@ jobs:
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
+          minimum_release_age: ""
 
       # Node and pnpm come from mise, so setup-node's built-in cache is not
       # available to us -- it keys off its own installation. Cache the pnpm
@@ -537,6 +548,7 @@ jobs:
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
+          minimum_release_age: ""
 
       # Same reasoning as js-check: Node and pnpm come from mise, so the pnpm
       # content-addressable store is cached directly.
@@ -579,6 +591,7 @@ jobs:
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
+          minimum_release_age: ""
 
       - id: pnpm-store
         run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
@@ -705,6 +718,7 @@ jobs:
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
+          minimum_release_age: ""
 
       - name: Lint workflows
         run: mise run lint:actions
@@ -826,6 +840,7 @@ jobs:
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
+          minimum_release_age: ""
       - run: mise run version:check
 
   # ---------------------------------------------------------------------------

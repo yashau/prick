@@ -69,7 +69,8 @@ env:
   #
   # NOT the newest release, deliberately -- see the longer note in ci.yml.
   # 2026.12.5 is the newest that has cleared the 72-hour cooldown
-  # `pnpm-workspace.yaml` applies to every npm dependency.
+  # `pnpm-workspace.yaml` applies to every npm dependency. The
+  # `minimum_release_age: ""` beside each use is explained there too.
   PINNED_MISE_VERSION: "2026.12.5"
 
   CARGO_INCREMENTAL: "0"
@@ -122,6 +123,7 @@ jobs:
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
+          minimum_release_age: ""
           # Caching is off in BOTH directions. This workflow is reachable only
           # by a tag push, and it publishes to npm and creates a GitHub Release
           # -- so it is a publishing workflow in exactly the sense that makes a
@@ -255,6 +257,7 @@ jobs:
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
+          minimum_release_age: ""
           # rustup-init refuses to set up beside another cargo or rustc on
           # PATH. Every later step reaches its tools through mise's own PATH
           # entries or `mise run`, never through a shim.
@@ -373,6 +376,7 @@ jobs:
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
+          minimum_release_age: ""
           # Caching is off in BOTH directions. This workflow is reachable only
           # by a tag push, and it publishes to npm and creates a GitHub Release
           # -- so it is a publishing workflow in exactly the sense that makes a
@@ -641,6 +645,7 @@ jobs:
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
+          minimum_release_age: ""
           # Caching is off in BOTH directions. This workflow is reachable only
           # by a tag push, and it publishes to npm and creates a GitHub Release
           # -- so it is a publishing workflow in exactly the sense that makes a
@@ -1082,6 +1087,7 @@ jobs:
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
+          minimum_release_age: ""
           # Caching is off in BOTH directions, for the reason given on every
           # other job here: this workflow publishes to a registry, so a restored
           # cache entry written by a lower-privilege workflow is a supply-chain
@@ -1329,6 +1335,7 @@ jobs:
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
+          minimum_release_age: ""
           # Caching is off in BOTH directions, for the reason given on every
           # other job here.
           cache: false
