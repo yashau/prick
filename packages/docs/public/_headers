@@ -44,7 +44,7 @@
   # not from a template:
   #
   #   script-src   'self'              Astro's bundles and /pagefind/pagefind.js
-  #                'unsafe-inline'     see the note below
+  #                'sha256-...' x2     the two inline scripts; see the note below
   #                'wasm-unsafe-eval'  Pagefind compiles a WebAssembly index
   #                                    (dist/pagefind/wasm.*.pagefind)
   #   style-src    'self' 'unsafe-inline'
@@ -62,30 +62,27 @@
   #                                    under /_astro/. astro.config.ts keeps Vite
   #                                    from inlining a font as a data: URL.
   #
-  # ON 'unsafe-inline' FOR SCRIPTS -- a deliberate, bounded decision:
+  # INLINE SCRIPTS ARE ALLOWED BY HASH, NOT WITH 'unsafe-inline'.
   # The layouts run two inline scripts before paint, restoring the dark/light
-  # choice and the sidebar's scroll position, precisely so the page does not
-  # flash. They are the same on every page today, so two hashes could name
-  # them -- but a hash written into this static file goes stale without a
-  # sound the next time the starter's layout or Nimbus changes them, and the
-  # browser then blocks them. Astro can emit hashes as a <meta> policy that
-  # follows the build instead, and that path breaks every inline style
-  # attribute on the site (the reasoning is recorded in astro.config.ts).
+  # choice and the sidebar's scroll position, so the page does not flash. They
+  # are identical on every page, so their two SHA-256 hashes name them here,
+  # and an injected inline script, matching neither, is refused.
   #
-  # What that concession costs is bounded by what this site is: no
-  # authentication, no cookies, no session, no user-supplied content, no
-  # writable endpoint, and no cross-origin read worth stealing. Every byte
-  # served is already public in the repository. An injected inline script would
-  # need a way in first, and there is no input to inject through.
+  # A hash names one exact script. When the starter's layout or Nimbus changes
+  # either one, its hash changes and the browser blocks it. So the package's
+  # `build` script runs `csp-check.mjs` after every build: it fails when a built
+  # page carries an inline script whose hash is not listed below, when a listed
+  # hash matches no script, and when script-src allows 'unsafe-inline'. Its
+  # message prints the hashes to put here.
   #
-  # `object-src`, `base-uri` and `form-action` are still nailed shut, because
+  # `object-src`, `base-uri` and `form-action` are nailed shut as well, because
   # those are the directives that turn a hypothetical injection into a real
   # one: `base-uri` stops an injected <base> silently repointing every relative
   # URL on the page, and `form-action` stops anything exfiltrating to another
   # origin. This site has no forms at all -- the search box is entirely
   # client-side.
   # ---------------------------------------------------------------------------
-  Content-Security-Policy: default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-Uj3zzOFfxViL9dvImEIn7GFGj2tvUwqe6pAqlL4xTFo=' 'sha256-mSebh4jKfTGZe0aXW6jkI1rRqy8yxzx166hdigYEOd4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'
 
 # Hashed build files never change: their name is a hash of their content, so a
 # new build writes new names. Browsers keep them for a year without asking again.

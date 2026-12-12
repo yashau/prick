@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build && nimbus-docs lint",
+    "build": "astro build && nimbus-docs lint && node csp-check.mjs dist",
     "preview": "cf build && vite preview --config vite.preview.config.ts",
     "typecheck": "astro check",
     "deploy:dry-run": "cf deploy dist --dry-run"

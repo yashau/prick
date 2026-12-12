@@ -199,11 +199,20 @@ describe('the link check', () => {
   // build, so it belongs right after the build that wrote the list.
   test('runs right after astro build, in the package build script', () => {
     const { scripts } = JSON.parse(repoFile('packages', 'docs', 'package.json'));
-    assert.equal(scripts.build, 'astro build && nimbus-docs lint');
+    assert.match(scripts.build, /^astro build && nimbus-docs lint(?: &&|$)/);
     for (const [name, command] of Object.entries(scripts)) {
       if (name === 'build') continue;
       assert.doesNotMatch(command, /nimbus-docs lint/, `${name} must not run the link check`);
     }
+  });
+});
+
+describe('the CSP check', () => {
+  // public/_headers names the inline scripts by hash; csp-check.mjs fails a
+  // build whose scripts no longer match. It has to run on every build.
+  test('runs on the built site in the package build script', () => {
+    const { scripts } = JSON.parse(repoFile('packages', 'docs', 'package.json'));
+    assert.match(scripts.build, /&& node csp-check\.mjs dist$/);
   });
 });
 
