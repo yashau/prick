@@ -79,7 +79,7 @@ export default defineConfig({
       // -----------------------------------------------------------------------
       // MASTER_KEY is a plain Worker SECRET, not a text binding and not in
       // this file. Generate it with `openssl rand -base64 32` and install it
-      // with `cf workers secrets update` -- see docs/reference/configuration.md.
+      // with `cf workers secrets update` -- see docs/reference/configuration.mdx.
       // A deploy keeps the secrets already installed on the Worker.
       //
       // It is validated at config-parse time: base64-decodes to exactly 32

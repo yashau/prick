@@ -49,7 +49,7 @@ pre-commit:
     # staged. .svelte files are formatted by nothing in this repository at
     # present; listing them here did not change that, it only hid it.
     - name: fmt-js
-      glob: "*.{js,mjs,cjs,ts,mts,cts,jsx,tsx,json,jsonc,json5,css,md,yml,yaml,html}"
+      glob: "*.{js,mjs,cjs,ts,mts,cts,jsx,tsx,json,jsonc,json5,css,md,mdx,yml,yaml,html}"
       run: oxfmt {staged_files}
       stage_fixed: true
 

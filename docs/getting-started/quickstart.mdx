@@ -35,6 +35,8 @@ mise run bootstrap
 `cf`, Cloudflare's CLI, comes with it, and every command below runs it through
 pnpm so you get the pinned version. Sign it in to your account once with
 `pnpm --dir packages/app exec cf auth login`, or set `CLOUDFLARE_API_TOKEN`.
+Set `CLOUDFLARE_ACCOUNT_ID` too when the token reaches more than one account: it
+names the account every `cf` command works in.
 
 ## 2. Create the D1 database
 
