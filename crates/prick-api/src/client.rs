@@ -124,6 +124,7 @@ impl Client {
             .timeout(config.timeout())
             // A redirect is diagnostic information, not something to follow.
             .redirect(reqwest::redirect::Policy::none())
+            .no_proxy()
             .build()
             .map_err(|err| {
                 ApiError::new(ErrorKind::Unknown, format!("could not build an HTTP client: {err}"))
