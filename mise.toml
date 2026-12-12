@@ -322,7 +322,11 @@ run = "actionlint"
 
 [tasks."lint:zizmor"]
 description = "zizmor static analysis of the workflows"
-run = "zizmor .github/workflows"
+# Offline, stated rather than inherited. The online audits need the network
+# and a GitHub token, so with them the same workflows could get one verdict on
+# a machine that has a token and another in CI, which passes none to this
+# step. Offline, the verdict is a function of the workflow files alone.
+run = "zizmor --offline .github/workflows"
 
 [tasks."lint:pinact"]
 description = "Assert every action is pinned to a 40-char SHA"
