@@ -1,7 +1,9 @@
 {
-  // `$app/tsconfig` is generated into `node_modules/$app` by `svelte-kit sync`
-  // and carries the `rootDirs` for the generated ./$types modules. It must come
-  // LAST so its settings win over the shared base. `#lib` resolves through the
+  // `$app/tsconfig` is generated into `node_modules/$app` by `svelte-kit sync`,
+  // which the package's `prepare` script runs on every `pnpm install`, so a
+  // fresh clone has it before anything reads this file. It carries the
+  // `rootDirs` for the generated ./$types modules. It must come LAST so its
+  // settings win over the shared base. `#lib` resolves through the
   // `imports` field of package.json, not through `paths`.
   "extends": ["../../tsconfig.base.json", "$app/tsconfig"],
 
