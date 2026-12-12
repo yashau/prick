@@ -150,6 +150,18 @@ unwrap_used = "deny"
 module_name_repetitions = "allow"
 must_use_candidate = "allow"
 
+# Build scripts and their dependencies keep full debuginfo, the same as the
+# crates they are built beside. A crate both a build script and the code
+# depend on (libc, under aws-lc-sys's cc and jobserver) is then one unit
+# whether the code is built or only checked. Left at cargo's default, the
+# build-script copy shares the code's debuginfo in `cargo build` and
+# `cargo test` but drops it under `cargo check` and clippy, whose own copy of
+# the crate is metadata only; that one difference re-runs aws-lc-sys's C build
+# in `lint:rust` after `test:rust`. Debug builds only: release and dist set
+# their own build-override defaults.
+[profile.dev.build-override]
+debug = true
+
 [profile.release]
 lto = "thin"
 codegen-units = 16
