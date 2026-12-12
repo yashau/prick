@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import {
+  BODY_MAX_BYTES,
   DESCRIPTION_MAX_LENGTH,
   SECRET_KEY_MAX_LENGTH,
   SECRET_VALUE_MAX_BYTES,
@@ -68,6 +69,20 @@ export const SecretKey = z
     "must be a POSIX environment variable name: a letter or underscore followed by letters, digits or underscores",
   );
 export type SecretKey = z.infer<typeof SecretKey>;
+
+/**
+ * A key to DELETE, which may be one an older release stored outside the
+ * grammar.
+ *
+ * Releases up to app-v2026.1119.0 stored a JSON import's keys unchecked, so a
+ * database can hold `API-KEY` or worse, and the CLI refuses to render one. This
+ * is the way such a key leaves: a batch `delete` naming it. The transport takes
+ * any non-empty name a request body can carry; the write path accepts one
+ * outside `SecretKey` only when it is stored under exactly that name, and
+ * refuses it otherwise. Nothing that WRITES a key takes this type.
+ */
+export const DeletableSecretKey = z.string().min(1, "must not be empty").max(BODY_MAX_BYTES);
+export type DeletableSecretKey = z.infer<typeof DeletableSecretKey>;
 
 /**
  * A URL-safe identifier for a project or an environment.

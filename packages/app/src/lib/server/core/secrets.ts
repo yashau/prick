@@ -1,4 +1,4 @@
-import type { BatchBody, ImportBody } from "@prick/shared";
+import { SecretKey, type BatchBody, type ImportBody } from "@prick/shared";
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
 
 import { encryptSecretValue, type Keyring } from "../crypto/index.js";
@@ -117,10 +117,64 @@ interface WritePlan {
   removed: string[];
 }
 
+/** Whether a name is inside the key-name grammar and its length limit. */
+function isKeyName(key: string): boolean {
+  return SecretKey.safeParse(key).success;
+}
+
+/**
+ * Names keys in a message: each quoted, so a space or control character in one
+ * shows, and at most ten of them, so a hostile body cannot make the message
+ * its own size.
+ */
+function nameKeys(keys: string[]): string {
+  const shown = keys.slice(0, 10).map((key) => JSON.stringify(key.slice(0, 80)));
+  const more = keys.length > 10 ? ` and ${String(keys.length - 10)} more` : "";
+  return `${shown.join(", ")}${more}`;
+}
+
 function planWrite(input: BatchBody, state: Map<string, KeyState>, maxSecrets: number): WritePlan {
   const set = input.set ?? {};
   const setKeys = Object.keys(set);
   const explicitDeletes = input.delete ?? [];
+
+  /*
+   * EVERY KEY WRITTEN IS INSIDE THE GRAMMAR, whichever path built the batch.
+   *
+   * The HTTP schema checks a batch's `set`, but an import builds its batch from
+   * file content, and releases up to app-v2026.1119.0 stored a JSON import's
+   * keys unchecked. Checked here, every writer is covered, and the whole write
+   * is refused: a partial import is worse than none. Names only, never values.
+   */
+  const invalid = setKeys.filter((key) => !isKeyName(key));
+  if (invalid.length > 0) {
+    throw new PrickError(
+      "VALIDATION_FAILED",
+      `These keys are not valid environment variable names: ${nameKeys(invalid)}. Nothing was written.`,
+      {
+        hint: "A key is a letter or underscore followed by letters, digits or underscores, at most 256 characters, as in a .env file.",
+      },
+    );
+  }
+
+  /*
+   * A DELETE MAY NAME A KEY OUTSIDE THE GRAMMAR ONLY IF IT IS STORED SO.
+   *
+   * That is the way out for a key an older release stored, and nothing more: an
+   * exact match against what is stored, live. Any other such name is refused
+   * rather than treated as an already-satisfied delete, so this cannot become a
+   * route for names the grammar refuses.
+   */
+  const unknown = explicitDeletes.filter((key) => !isKeyName(key) && state.get(key)?.live !== true);
+  if (unknown.length > 0) {
+    throw new PrickError(
+      "VALIDATION_FAILED",
+      `These keys are not valid environment variable names and are not stored in this environment: ${nameKeys(unknown)}.`,
+      {
+        hint: "A key outside the grammar can only be deleted under the exact name it is stored as; list the environment to see it.",
+      },
+    );
+  }
 
   const overlap = setKeys.filter((key) => explicitDeletes.includes(key));
   if (overlap.length > 0) {

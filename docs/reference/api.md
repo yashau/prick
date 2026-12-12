@@ -440,6 +440,12 @@ rewritten"; it does **not** mean the value differs, and it cannot — telling th
 apart would require decrypting every existing value to compare, which is a silent
 full-environment reveal performed by the screen whose purpose is to avoid one.
 
+Every key a write stores is a key name: a letter or underscore followed by
+letters, digits or underscores, at most 256 characters. That holds for `set`, a
+`.env` import and a JSON import alike. A body with any other key is a `422`
+`VALIDATION_FAILED` naming the keys (never a value), and nothing is written, the
+valid keys included.
+
 `POST /secrets:rollback` moves **forward**: version N is decrypted and
 re-encrypted as `current + 1`. The old envelope is never resurrected, because its
 AAD binds it to version N.
@@ -857,6 +863,10 @@ Three of them carry design decisions worth stating:
   `(purpose, environment_id, key, version)`, none of which a description touches.
   A key omitted from the map keeps whatever description it had; a present `null`
   clears it.
+- `BatchBody.delete` also takes a name outside the key-name grammar, but only one
+  stored under exactly that name, and refuses any other with a `422`. App
+  releases up to 2026.1119.0 stored a JSON import's keys unchecked, and the CLI
+  refuses to render such a key; this is how one is removed (`prk secrets rm`).
 - `CreateGrantBody` is a discriminated union rather than a flat object with
   optional fields, so scope fields are required exactly where they are meaningful
   and rejected where they are not. A flat object would accept

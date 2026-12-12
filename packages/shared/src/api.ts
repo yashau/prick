@@ -8,6 +8,7 @@ import {
   Id,
   Revision,
   Role,
+  DeletableSecretKey,
   SecretKey,
   SecretsMap,
   Slug,
@@ -83,7 +84,12 @@ export const BatchBody = z
      * cannot silently wipe them.
      */
     descriptions: z.record(SecretKey, Description).optional(),
-    delete: z.array(SecretKey).max(ENV_MAX_SECRETS).optional(),
+    /**
+     * Keys to remove. A key outside the key-name grammar is accepted here only
+     * so that one an older release stored can be removed; the write path
+     * refuses it unless it is stored under exactly that name.
+     */
+    delete: z.array(DeletableSecretKey).max(ENV_MAX_SECRETS).optional(),
     /** Optimistic guard. Omit to write unconditionally. */
     expected_rev: Revision.optional(),
     /** Recorded verbatim in the audit row. Never contains a secret value. */
