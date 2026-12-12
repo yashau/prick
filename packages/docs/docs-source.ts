@@ -22,6 +22,8 @@
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 
+import { dateForUrl, readPageDates } from "./page-dates.mjs";
+
 /**
  * Path to the docs directory, relative to this Astro project's root.
  *
@@ -178,6 +180,29 @@ export function repoRelativePath(filePath: string | undefined): string | undefin
 export function editUrl(filePath: string | undefined): string | undefined {
   const relative = repoRelativePath(filePath);
   return relative ? EDIT_BASE + relative : undefined;
+}
+
+/** Page dates from git, read once per module instance; see page-dates.mjs. */
+let pageDates: ReturnType<typeof readPageDates> | undefined;
+function datesFromGit(): ReturnType<typeof readPageDates> {
+  pageDates ??= readPageDates(DOCS_DIR);
+  return pageDates;
+}
+
+/** Whether git could not date the pages because this is a shallow clone. */
+export function pageDatesUnavailable(): boolean {
+  return datesFromGit().shallow;
+}
+
+/** When the page at `entry.filePath` last changed, or `undefined`. */
+export function lastUpdated(filePath: string | undefined): Date | undefined {
+  const relative = repoRelativePath(filePath);
+  return relative ? datesFromGit().dates.get(relative.slice("docs/".length)) : undefined;
+}
+
+/** The sitemap `<lastmod>` for a page URL, or `undefined`. */
+export function lastmodForUrl(url: string): string | undefined {
+  return dateForUrl(datesFromGit().dates, url)?.toISOString();
 }
 
 /** Warn once, loudly, if the content directory is missing. */

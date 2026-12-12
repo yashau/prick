@@ -11,7 +11,7 @@ import {
   stripBase,
 } from "@cloudflare/nimbus-docs/runtime";
 import { components } from "../components";
-import { editUrl as editUrlFor } from "../../docs-source";
+import { editUrl as editUrlFor, lastUpdated as lastUpdatedFromGit } from "../../docs-source";
 
 export const getStaticPaths = getDocsStaticPaths;
 
@@ -35,11 +35,9 @@ const prevNext = await getPrevNext(currentSlug, {
 const breadcrumbs = await getBreadcrumbs(currentSlug, { collection: entry.collection });
 // Edit links point at the page's file in the repository; see docs-source.ts.
 const editUrl = editUrlFor(entry.filePath);
-// A page shows a date only when its frontmatter gives one. Nimbus's git lookup
-// indexes `src/content/` alone, so it has no date for a page under the
-// repository's `docs/`, and on a shallow checkout it warns, which fails this
-// build.
-const lastUpdated = entry.data.lastUpdated;
+// Frontmatter wins; otherwise the date git gives the page's file under docs/
+// (docs-source.ts). Nimbus's own git lookup reads `src/content/` only.
+const lastUpdated = entry.data.lastUpdated ?? lastUpdatedFromGit(entry.filePath);
 // `tocOn` already implies `tableOfContents !== false`, but TS can't carry
 // that boolean narrowing to the value here — re-check it so `getTOC` only
 // ever sees its options object (or undefined), never `false`.

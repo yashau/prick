@@ -76,9 +76,15 @@ jobs:
       url: ${{ steps.site.outputs.url }}
     steps:
       # The trigger is a tag push, so the default ref IS the tagged commit.
+      #
+      # `fetch-depth: 0`: every page's "Last updated" date and the sitemap's
+      # <lastmod> come from git history (packages/docs/page-dates.mjs). A
+      # shallow checkout has none to read, and the verify step below fails a
+      # build without dates.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
@@ -170,6 +176,13 @@ jobs:
           fi
           if [ ! -d "$dist/pagefind" ]; then
             echo "::error::${dist}/pagefind is missing. Site search would be dead on arrival."
+            exit 1
+          fi
+          urls=$(grep -o '<url>' "$dist/sitemap-0.xml" | wc -l)
+          dated=$(grep -o '<lastmod>' "$dist/sitemap-0.xml" | wc -l)
+          echo "sitemap: ${dated} of ${urls} URL(s) dated"
+          if [ "$dated" -eq 0 ]; then
+            echo "::error::${dist}/sitemap-0.xml carries no <lastmod>. The pages were built without their git dates."
             exit 1
           fi
           if [ ! -s "$dist/llms.txt" ] || [ ! -f "$dist/index.md" ]; then
