@@ -192,6 +192,21 @@ describe('the content', () => {
   });
 });
 
+describe('the link check', () => {
+  // `nimbus-docs lint` checks internal links against `.nimbus/routes.json`,
+  // which `astro build` writes. Run anywhere else -- before a build, as
+  // lint:docs does in CI -- it either has no route list or one from an older
+  // build, so it belongs right after the build that wrote the list.
+  test('runs right after astro build, in the package build script', () => {
+    const { scripts } = JSON.parse(repoFile('packages', 'docs', 'package.json'));
+    assert.equal(scripts.build, 'astro build && nimbus-docs lint');
+    for (const [name, command] of Object.entries(scripts)) {
+      if (name === 'build') continue;
+      assert.doesNotMatch(command, /nimbus-docs lint/, `${name} must not run the link check`);
+    }
+  });
+});
+
 describe('what the site publishes', () => {
   // No generated social cards: no route that draws one.
   test('there is no OG image route', () => {

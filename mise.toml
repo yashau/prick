@@ -189,7 +189,7 @@ wait_for = ["bootstrap:js"]
 # LINT — pure fan-out, every leaf individually runnable
 # ---------------------------------------------------------------------------
 [tasks.lint]
-description = "Every linter: clippy, oxlint, svelte-check, astro check, nimbus-docs lint, actionlint, zizmor, pinact, typos, file size, fuzz lock"
+description = "Every linter: clippy, oxlint, svelte-check, astro check, actionlint, zizmor, pinact, typos, file size, fuzz lock"
 depends = [
   "lint:rust",
   "lint:fuzz",
@@ -239,12 +239,9 @@ run = "pnpm --dir packages/app run typecheck"
 wait_for = ["bootstrap:js", "typecheck"]
 
 [tasks."lint:docs"]
-description = "astro check and nimbus-docs lint — the docs site renders docs/, so it must build with it"
+description = "astro check — the docs site renders docs/, so it must build with it"
 # Delegated to the package script for the same reason as lint:svelte: it is the
-# one definition of what checking this package means. `astro check` type-checks
-# the site; `nimbus-docs lint` checks every page under docs/ against the rules
-# set in packages/docs/astro.config.ts (frontmatter shape, internal links that
-# resolve to a published page).
+# one definition of what checking this package means.
 #
 # `packages/docs` is a RENDERER. `DOCS_BASE = "../../docs"` in its
 # docs-source.ts points the Astro loader at the repository's own `docs/`
@@ -262,7 +259,7 @@ description = "astro check and nimbus-docs lint — the docs site renders docs/,
 # at once race on that rename, and the loser fails with an ENOENT from
 # `MutableDataStore` naming a `.tmp` path the other process already moved --
 # which reads as a broken docs build rather than as two copies of one check.
-run = "pnpm --dir packages/docs run lint"
+run = "pnpm --dir packages/docs run typecheck"
 wait_for = ["bootstrap:js", "typecheck"]
 
 [tasks."lint:loc"]
@@ -710,10 +707,17 @@ run = "pnpm --dir packages/docs run dev"
 raw = true
 
 [tasks."docs:build"]
-description = "Build the documentation site from the docs/ Markdown; a warning fails it"
+description = "Build the documentation site from the docs/ Markdown; a warning or a broken internal link fails it"
 # A warning fails this build. Astro has no switch for that, so the docs site's
 # log destination, `packages/docs/strict-logger.mjs`, counts warnings and sets
 # the exit code; the release workflow's build goes through the same config.
+#
+# The package's `build` script then runs `nimbus-docs lint`, which checks every
+# page against the rules in packages/docs/astro.config.ts: frontmatter shape,
+# and internal links that resolve to a page the site publishes. The link check
+# reads the route list (`.nimbus/routes.json`) that `astro build` writes, so it
+# runs only right after a build, against that build's routes: before one the
+# list is missing, and a list left by an earlier build is another tree's.
 #
 # Sequenced after lint:docs and typecheck for the reason given under lint:docs:
 # all three sync the content layer through one data-store file.
