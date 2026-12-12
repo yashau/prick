@@ -74,7 +74,7 @@ pre-commit:
 
     - name: zizmor
       glob: ".github/workflows/*.{yml,yaml}"
-      run: zizmor --no-progress --persona=regular {staged_files}
+      run: zizmor --offline --no-progress --persona=regular {staged_files}
 
     # The version literal must be identical in Cargo.toml, every package.json
     # and the git tag. Cheap to check, tedious to discover during a release.
