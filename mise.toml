@@ -93,9 +93,11 @@ rust = [
 
 # cargo-auditable embeds the dependency list inside the binary so
 # `cargo audit bin ./prk` works on a shipped artefact with no side-car SBOM.
-# It has no aqua package; the cargo backend uses cargo-binstall by default, so
-# this still resolves to a prebuilt release binary rather than a source build.
-"cargo:cargo-auditable" = "0.7.8"
+# It has no aqua package. The github backend takes the project's release
+# binary for each platform, and mise.lock records its checksum, which matches
+# the `.sha256` the project publishes beside each archive. It builds every
+# release binary, so it is a verified download rather than a source build.
+"github:rust-secure-code/cargo-auditable" = "0.7.8"
 
 # cargo-fuzz drives the libFuzzer targets in fuzz/. No aqua package either, so
 # it comes the same way as cargo-auditable: a prebuilt release binary where the
