@@ -9,8 +9,9 @@
 // unset. The variable is how CI's nightly run lengthens `mise run fuzz` without
 // a second task.
 //
-// `mise run fuzz` and `mise run fuzz:one` are the entry points; both put the
-// pinned nightly on PATH, which cargo-fuzz needs for its sanitizer flags.
+// `mise run fuzz`, `mise run fuzz:one` and `mise run fuzz:minimize` are the
+// entry points; each puts the pinned nightly on PATH, which cargo-fuzz needs for
+// its sanitizer flags.
 //
 // Each target reads two corpus directories. `fuzz/corpus/<target>` is
 // libFuzzer's working corpus: it writes every new interesting input there, so it
@@ -27,9 +28,22 @@
 // libFuzzer prints the path. Reproduce with
 //   cargo fuzz run <target> fuzz/artifacts/<target>/<file>
 // under the same nightly.
+//
+//   node scripts/fuzz.mjs --minimize             every target's working corpus
+//   node scripts/fuzz.mjs --minimize render      one target's
+//
+// `--minimize` fuzzes nothing. It shrinks each working corpus to the smallest
+// set of its inputs that still covers everything the whole set covers: a
+// libFuzzer merge (`-merge=1`) into a fresh directory, which then replaces the
+// old one. A working corpus only ever gains files while it is fuzzed, so CI's
+// nightly run, which caches the corpus and restores it the next night, does
+// this before it saves; the cache entry then grows with coverage, not with
+// time. The merge reads the working corpus alone, so the seeds stay committed
+// and untouched. A merge that fails leaves the corpus as it was and fails the
+// run.
 
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -79,6 +93,109 @@ export function fuzzArgs(target, seconds) {
 }
 
 /**
+ * The directory a target's working corpus is merged into. It sits beside the
+ * working corpus, inside the git-ignored `fuzz/corpus/`, so the rename that
+ * replaces the corpus stays on one filesystem.
+ *
+ * @param {string} target
+ * @returns {string} relative to the repository root
+ */
+export function mergeDir(target) {
+  return join('fuzz', 'corpus', `${target}.min`);
+}
+
+/**
+ * The cargo arguments that minimise one target's working corpus: a libFuzzer
+ * merge of the working corpus into `mergeDir(target)`, which libFuzzer reads
+ * as the output because it comes first. The unit timeout applies, so an input
+ * that hangs is left out rather than stalling the merge.
+ *
+ * @param {string} target
+ * @returns {string[]}
+ */
+export function mergeArgs(target) {
+  return [
+    'fuzz',
+    'run',
+    target,
+    mergeDir(target),
+    join('fuzz', 'corpus', target),
+    '--',
+    '-merge=1',
+    `-timeout=${String(UNIT_TIMEOUT_SECONDS)}`,
+  ];
+}
+
+/**
+ * How many files a corpus directory holds, and their total size.
+ *
+ * @param {string} dir
+ * @returns {{ files: number, bytes: number }}
+ */
+function measureDir(dir) {
+  let files = 0;
+  let bytes = 0;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    files += 1;
+    bytes += statSync(join(dir, entry.name)).size;
+  }
+  return { files, bytes };
+}
+
+/**
+ * @param {{ files: number, bytes: number }} size
+ * @returns {string}
+ */
+function describeSize({ files, bytes }) {
+  return `${String(files)} files, ${String(bytes)} bytes`;
+}
+
+/**
+ * Minimise each named target's working corpus, one at a time. Every target is
+ * tried even after one fails, as with fuzzing.
+ *
+ * @param {readonly string[]} targets
+ * @param {object} io the same seams `main` takes, all supplied
+ * @returns {number} the process exit code
+ */
+function minimize(targets, io) {
+  const { root, run, makeDir, exists, removeDir, rename, measure, log, logErr } = io;
+  const failed = [];
+  for (const target of targets) {
+    const corpus = join(root, 'fuzz', 'corpus', target);
+    if (!exists(corpus)) {
+      log(`fuzz: ${target} has no working corpus to minimise`);
+      continue;
+    }
+    const fresh = join(root, mergeDir(target));
+    // A merge interrupted earlier can leave this behind, and libFuzzer would
+    // count what is in it as already covered.
+    removeDir(fresh);
+    makeDir(fresh);
+    const before = measure(corpus);
+    log(`fuzz: minimising ${target} (${describeSize(before)})`);
+    if (run('cargo', mergeArgs(target)) !== 0) {
+      removeDir(fresh);
+      failed.push(target);
+      continue;
+    }
+    removeDir(corpus);
+    rename(fresh, corpus);
+    log(`fuzz: ${target} corpus ${describeSize(before)} -> ${describeSize(measure(corpus))}`);
+  }
+
+  if (failed.length > 0) {
+    logErr(
+      `fuzz: minimising ${String(failed.length)} of ${String(targets.length)} failed, ` +
+        `each left as it was: ${failed.join(', ')}`,
+    );
+    return 1;
+  }
+  return 0;
+}
+
+/**
  * @param {readonly string[]} argv
  * @param {object} [io]
  * @returns {number} the process exit code
@@ -90,6 +207,10 @@ export function main(argv, io = {}) {
     run = (program, args) =>
       spawnSync(program, args, { cwd: root, stdio: 'inherit', shell: false }).status ?? 1,
     makeDir = (dir) => mkdirSync(dir, { recursive: true }),
+    exists = (dir) => existsSync(dir),
+    removeDir = (dir) => rmSync(dir, { recursive: true, force: true }),
+    rename = (from, to) => renameSync(from, to),
+    measure = measureDir,
     log = (line) => process.stdout.write(`${line}\n`),
     logErr = (line) => process.stderr.write(`${line}\n`),
   } = io;
@@ -98,12 +219,38 @@ export function main(argv, io = {}) {
   try {
     parsed = parseArgs({
       args: [...argv],
-      options: { seconds: { type: 'string' } },
+      options: { seconds: { type: 'string' }, minimize: { type: 'boolean' } },
       allowPositionals: true,
     });
   } catch (error) {
     logErr(String(error instanceof Error ? error.message : error));
     return 2;
+  }
+
+  const known = listTargets(root);
+  const wanted = parsed.positionals.length > 0 ? parsed.positionals : known;
+  const unknown = wanted.filter((target) => !known.includes(target));
+  if (unknown.length > 0) {
+    logErr(`no fuzz target named ${unknown.join(', ')}; the targets are ${known.join(', ')}`);
+    return 2;
+  }
+
+  if (parsed.values.minimize === true) {
+    if (parsed.values.seconds !== undefined) {
+      logErr('--minimize fuzzes nothing, so it takes no --seconds');
+      return 2;
+    }
+    return minimize(wanted, {
+      root,
+      run,
+      makeDir,
+      exists,
+      removeDir,
+      rename,
+      measure,
+      log,
+      logErr,
+    });
   }
 
   const fromEnv = env.PRICK_FUZZ_SECONDS === '' ? undefined : env.PRICK_FUZZ_SECONDS;
@@ -114,14 +261,6 @@ export function main(argv, io = {}) {
   const seconds = Number(raw ?? DEFAULT_SECONDS);
   if (!Number.isInteger(seconds) || seconds <= 0) {
     logErr(`${source} must be a positive integer, got ${String(raw)}`);
-    return 2;
-  }
-
-  const known = listTargets(root);
-  const wanted = parsed.positionals.length > 0 ? parsed.positionals : known;
-  const unknown = wanted.filter((target) => !known.includes(target));
-  if (unknown.length > 0) {
-    logErr(`no fuzz target named ${unknown.join(', ')}; the targets are ${known.join(', ')}`);
     return 2;
   }
 

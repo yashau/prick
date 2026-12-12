@@ -421,7 +421,8 @@ jobs:
       - run: mise run lint:fuzz
       - run: mise run test:fuzz
       # Keyed by run, so every night saves a new entry and restores the newest
-      # by prefix: the corpus only grows. Entries a week unread are evicted.
+      # by prefix: each night starts from the corpus the last one left. Entries
+      # a week unread are evicted.
       - if: needs.changes.outputs.nightly == 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -433,6 +434,13 @@ jobs:
         env:
           # Empty, and so 60 seconds, except on the nightly run.
           PRICK_FUZZ_SECONDS: ${{ needs.changes.outputs.nightly == 'true' && (inputs.fuzz_seconds || 360) || '' }}
+      # Fuzzing only adds files to a corpus, so saving it as it stands would
+      # make each night's entry at least as large as the last. A libFuzzer merge
+      # keeps the inputs that cover what the whole corpus covers and drops the
+      # rest. It runs after a crash too, for the same reason the save does; a
+      # merge that fails leaves that corpus whole and turns the run red.
+      - if: needs.changes.outputs.nightly == 'true' && !cancelled() && steps.fuzz-run.outcome != 'skipped'
+        run: mise run fuzz:minimize
       # Saved after a crash as well: what a failing night found is still the
       # starting point for the next. A cancelled run, or one that failed before
       # fuzzing, saves nothing.
