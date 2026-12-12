@@ -871,7 +871,7 @@ mod tests {
             "--env",
             "production",
         ])
-        .expect("the invocation printed in docs/reference/cli/secrets.md must parse");
+        .expect("the invocation printed in docs/reference/cli/secrets.mdx must parse");
 
         let crate::cli::Command::Secrets(SecretsCommand::Remove { key, reason }) = cli.command
         else {

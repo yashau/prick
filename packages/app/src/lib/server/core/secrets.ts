@@ -746,7 +746,9 @@ function parseContent(input: ImportBody): {
 } {
   if (input.format === "env") {
     const document = parseDotenv(input.content);
-    const values: Record<string, string> = {};
+    // No prototype: `__proto__` is a valid key name, and on a plain object
+    // assigning it a string changes nothing, so the key would vanish.
+    const values: Record<string, string> = Object.create(null) as Record<string, string>;
     for (const entry of document.entries) values[entry.key] = entry.value;
     return { values, warnings: document.warnings };
   }
@@ -767,7 +769,9 @@ function parseContent(input: ImportBody): {
     throw new PrickError("VALIDATION_FAILED", "Expected a JSON object of key/value pairs.");
   }
 
-  const values: Record<string, string> = {};
+  // No prototype: `__proto__` is a valid key name, and on a plain object
+  // assigning it a string changes nothing, so the key would vanish.
+  const values: Record<string, string> = Object.create(null) as Record<string, string>;
 
   for (const [key, value] of Object.entries(decoded)) {
     if (typeof value !== "string") {

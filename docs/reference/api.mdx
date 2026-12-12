@@ -446,6 +446,12 @@ letters, digits or underscores, at most 256 characters. That holds for `set`, a
 `VALIDATION_FAILED` naming the keys (never a value), and nothing is written, the
 valid keys included.
 
+`__proto__` is such a key name, but a JSON request body cannot carry it: the
+request parsing drops an own `__proto__` key from every object, so any body
+holding one is a `422` `VALIDATION_FAILED` with its path in `issues`, rather
+than a write that silently loses it. Import it instead: `secrets:import` parses
+its `content` itself and keeps it, and every export returns it.
+
 `POST /secrets:rollback` moves **forward**: version N is decrypted and
 re-encrypted as `current + 1`. The old envelope is never resurrected, because its
 AAD binds it to version N.
@@ -597,9 +603,9 @@ because a client paired the wrong two values.
 `slug` is absent from `UpdateGroupBody`. A rename that silently repoints an
 identifier somebody wrote down is a change nobody notices until it matters.
 
-The `409 LAST_ADMIN` guard covers `DELETE /groups/{id}`, `DELETE
-…/members/{identityId}` and `DELETE …/grants/{grantId}` as well as `DELETE
-/grants/{id}` — each of them can remove the installation's last usable global
+The `409 LAST_ADMIN` guard covers `DELETE /groups/{id}`,
+`DELETE …/members/{identityId}` and `DELETE …/grants/{grantId}` as well as
+`DELETE /grants/{id}` — each of them can remove the installation's last usable global
 administrator, and two of them do it through an endpoint whose name does not
 contain the word "grant".
 
@@ -822,8 +828,8 @@ atomicity, so an oversized write is refused rather than made non-atomic.
 | `CreateProjectBody`          | `{ slug, name, description? }`                                                                                                                       |
 | `UpdateProjectBody`          | `{ name?, description? }`                                                                                                                            |
 | `CreateEnvironmentBody`      | `{ slug, name, description? }`                                                                                                                       |
-| `BatchBody`                  | `{ mode?: "merge"                                                                                                                                    | "replace" (default "merge"), set?, descriptions?, delete?, expected_rev?, reason? }`          |
-| `ImportBody`                 | `{ format: "env"                                                                                                                                     | "json", content, mode? (default "merge"), dry_run? (default false), expected_rev?, reason? }` |
+| `BatchBody`                  | `{ mode?: "merge" \| "replace" (default "merge"), set?, descriptions?, delete?, expected_rev?, reason? }`                                            |
+| `ImportBody`                 | `{ format: "env" \| "json", content, mode? (default "merge"), dry_run? (default false), expected_rev?, reason? }`                                    |
 | `RollbackBody`               | `{ key, to_version, reason? }`                                                                                                                       |
 | `RenameBody`                 | `{ from, to }`                                                                                                                                       |
 | `RekeyBody`                  | `{ limit }`                                                                                                                                          |

@@ -69,7 +69,8 @@ env:
   #
   # NOT the newest release, deliberately -- see the longer note in ci.yml.
   # 2026.12.5 is the newest that has cleared the 72-hour cooldown
-  # `pnpm-workspace.yaml` applies to every npm dependency.
+  # `pnpm-workspace.yaml` applies to every npm dependency. The
+  # `minimum_release_age: ""` beside each use is explained there too.
   PINNED_MISE_VERSION: "2026.12.5"
 
   CARGO_INCREMENTAL: "0"
@@ -78,6 +79,12 @@ env:
   # CalVer is computed in UTC. A runner on any other zone would compute a
   # different date for six hours a day.
   TZ: UTC
+
+  # The branch name actions/checkout's `git init` gives, set through git's own
+  # environment config so the init prints no hint; see ci.yml.
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
 
 defaults:
   run:
@@ -116,6 +123,7 @@ jobs:
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
+          minimum_release_age: ""
           # Caching is off in BOTH directions. This workflow is reachable only
           # by a tag push, and it publishes to npm and creates a GitHub Release
           # -- so it is a publishing workflow in exactly the sense that makes a
@@ -249,6 +257,7 @@ jobs:
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
+          minimum_release_age: ""
           # rustup-init refuses to set up beside another cargo or rustc on
           # PATH. Every later step reaches its tools through mise's own PATH
           # entries or `mise run`, never through a shim.
@@ -367,6 +376,7 @@ jobs:
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
+          minimum_release_age: ""
           # Caching is off in BOTH directions. This workflow is reachable only
           # by a tag push, and it publishes to npm and creates a GitHub Release
           # -- so it is a publishing workflow in exactly the sense that makes a
@@ -530,6 +540,13 @@ jobs:
       # nothing in a stripped ELF describes the pnpm dependency tree.
       - name: Generate SBOM
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        # What the SBOM describes. A directory scan has no name or version of
+        # its own, so without these syft names the document after the path,
+        # `.`, and warns that it did. Syft reads its `source.name` and
+        # `source.version` settings from these variables.
+        env:
+          SYFT_SOURCE_NAME: prick
+          SYFT_SOURCE_VERSION: ${{ needs.version.outputs.version || '0.0.0-dev' }}
         with:
           path: .
           format: spdx-json
@@ -635,6 +652,7 @@ jobs:
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
+          minimum_release_age: ""
           # Caching is off in BOTH directions. This workflow is reachable only
           # by a tag push, and it publishes to npm and creates a GitHub Release
           # -- so it is a publishing workflow in exactly the sense that makes a
@@ -1076,6 +1094,7 @@ jobs:
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
+          minimum_release_age: ""
           # Caching is off in BOTH directions, for the reason given on every
           # other job here: this workflow publishes to a registry, so a restored
           # cache entry written by a lower-privilege workflow is a supply-chain
@@ -1323,6 +1342,7 @@ jobs:
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.PINNED_MISE_VERSION }}
+          minimum_release_age: ""
           # Caching is off in BOTH directions, for the reason given on every
           # other job here.
           cache: false
@@ -1460,7 +1480,7 @@ jobs:
             echo "- \`${OWNER}/homebrew-prick\` → \`Formula/prk.rb\`"
             echo
             echo "Both are attached to this run as the \`package-manifests\` artefact."
-            echo "See \`docs/contributing/releasing.md\` for the one-time App setup."
+            echo "See \`docs/contributing/releasing.mdx\` for the one-time App setup."
           } >> "$GITHUB_STEP_SUMMARY"
           echo "No DIST_APP_ID set — leaving the bucket and tap to a human."
 
@@ -1483,7 +1503,7 @@ jobs:
   #      and exits 0.
   #   3. The FIRST submission of a package is a manual `komac new`. This action
   #      updates an identifier winget-pkgs already knows; it cannot introduce
-  #      one. See docs/contributing/releasing.md.
+  #      one. See docs/contributing/releasing.mdx.
   # ---------------------------------------------------------------------------
   publish-winget:
     name: publish-winget
