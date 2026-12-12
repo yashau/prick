@@ -26,6 +26,7 @@
     "@cloudflare/vite-plugin": "catalog:",
     "cf": "catalog:",
     "pagefind": "^1.6.0",
+    "parse5": "8.1.1",
     "typescript": "catalog:",
     "vite": "catalog:"
   },

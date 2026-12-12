@@ -50,6 +50,67 @@ describe('inlineScriptHashes', () => {
   });
 });
 
+// The HTML a browser accepts, not only the HTML a layout happens to emit. A
+// script the check misses is a script the policy is never compared with.
+describe('inlineScriptHashes reads HTML as a browser does', () => {
+  const hashes = (...bodies) => bodies.map((body) => scriptHash(body));
+
+  test('an end tag with a space before >', () => {
+    assert.deepEqual(inlineScriptHashes(`<script>${THEME}</script >`), hashes(THEME));
+  });
+
+  test('an upper-case end tag', () => {
+    assert.deepEqual(inlineScriptHashes(`<SCRIPT>${THEME}</SCRIPT>`), hashes(THEME));
+  });
+
+  test('a start tag broken across lines', () => {
+    assert.deepEqual(inlineScriptHashes(`<script\n>${THEME}</script>`), hashes(THEME));
+  });
+
+  test('an end tag carrying whitespace and junk the parser ignores', () => {
+    assert.deepEqual(inlineScriptHashes(`<script>${THEME}</script\t\n bar>`), hashes(THEME));
+  });
+
+  test('attributes in any case and quoting', () => {
+    const html = `<script Type=MODULE nonce="x">${THEME}</script><script SRC=/a.js></script>`;
+    assert.deepEqual(inlineScriptHashes(html), hashes(THEME));
+  });
+
+  test('two scripts on one line', () => {
+    assert.deepEqual(
+      inlineScriptHashes(`<script>${THEME}</script><script>${SIDEBAR}</script>`),
+      hashes(THEME, SIDEBAR),
+    );
+  });
+
+  test('a script inside an HTML comment is not a script', () => {
+    assert.deepEqual(
+      inlineScriptHashes(`<!-- <script>${SIDEBAR}</script> --><script>${THEME}</script>`),
+      hashes(THEME),
+    );
+  });
+
+  test('a script inside a template is still checked', () => {
+    assert.deepEqual(
+      inlineScriptHashes(`<template><script>${THEME}</script></template>`),
+      hashes(THEME),
+    );
+  });
+
+  test('the body is hashed exactly as written, entities and all', () => {
+    const body = 'if (a &lt; b && c) { x("</div>"); }';
+    assert.deepEqual(inlineScriptHashes(`<script>${body}</script>`), hashes(body));
+  });
+
+  // Inline import maps and speculation rules are governed by script-src too.
+  test('an import map is checked; inline JSON data is not', () => {
+    const html =
+      '<script type="importmap">{"imports":{}}</script>' +
+      '<script type="application/ld+json">{"@type":"WebPage"}</script>';
+    assert.deepEqual(inlineScriptHashes(html), hashes('{"imports":{}}'));
+  });
+});
+
 describe('scriptSources', () => {
   test('reads the script-src directive of the CSP line', () => {
     assert.deepEqual(scriptSources(headers("'self' 'wasm-unsafe-eval'")), [
