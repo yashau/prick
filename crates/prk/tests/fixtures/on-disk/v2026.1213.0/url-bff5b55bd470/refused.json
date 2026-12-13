@@ -1,0 +1,4 @@
+{
+  "url": "https://pri\tck.example.com",
+  "error": "error: `https://pri\tck.example.com` is not a server URL; expected something like https://prick.example.com"
+}

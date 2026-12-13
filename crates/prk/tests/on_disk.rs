@@ -30,7 +30,7 @@ use std::process::{Command, Output};
 use serde_json::Value;
 
 /// The latest CLI release, whose fixtures every build must have.
-const LATEST: &str = "v2026.1119.0";
+const LATEST: &str = "v2026.1213.0";
 
 /// The fixture tree.
 fn fixtures() -> PathBuf {
