@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname } from 'node:path';
 import { describe, it } from 'node:test';
 
-import { URLS, parseUrls, urlCaseName, withScratch } from './disk-fixtures.mjs';
+import { URLS, parseUrls, urlCaseName, urlRefusal, withScratch } from './disk-fixtures.mjs';
 
 describe('parseUrls', () => {
   it('keeps one form per line and skips comments and blank lines', () => {
@@ -35,6 +35,22 @@ describe('urlCaseName', () => {
     assert.equal(urlCaseName('https://a.example'), urlCaseName('https://a.example'));
     assert.notEqual(urlCaseName('https://a.example'), urlCaseName('https://a.example/'));
     assert.match(urlCaseName('https://a.example'), /^url-[0-9a-f]{12}$/);
+  });
+});
+
+describe('urlRefusal', () => {
+  const refused =
+    'error: `https://a.example/ \n/` is not a server URL; expected something like https://prick.example.com\n\n';
+
+  it('keeps the whole message of a usage error that refuses the URL', () => {
+    assert.equal(urlRefusal({ code: 2, stderr: refused }), refused.trim());
+  });
+
+  it('is null for any other outcome, so a broken recording stays one', () => {
+    assert.equal(urlRefusal({ code: 0, stderr: '' }), null);
+    assert.equal(urlRefusal({ code: 1, stderr: refused }), null);
+    assert.equal(urlRefusal({ code: 2, stderr: 'error: unexpected argument --x\n' }), null);
+    assert.equal(urlRefusal({ code: null, stderr: refused }), null);
   });
 });
 
