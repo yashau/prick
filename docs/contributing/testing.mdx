@@ -349,12 +349,14 @@ loads every case of every release with the current build and requires the same
 output, no write on read, a `profile remove` of each profile that leaves the
 rest as they were, and session files written back exactly as the release wrote
 them. The pre-profiles release (2026.1004.0) contributes its one
-`credentials.json`, which must read as the `default` profile.
+`credentials.json`, which must read as the `default` profile. A URL form a
+release refuses when typed is recorded as `refused.json`, the form and the
+release's own error, since that release writes nothing for it.
 
 The files are recorded by hand, never in CI, with the release's own binary:
 
 ```bash
-mise run fixtures:disk ./prk v2026.1119.0
+mise run fixtures:disk ./prk v2026.1213.0
 ```
 
 Sign-ins go to a stub on fixed loopback ports with fixed instance ids, so a

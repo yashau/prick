@@ -33,6 +33,10 @@
     // letting a second formatter rewrite it afterwards would make the freshness
     // gate fail on whitespace the moment anyone ran `oxfmt`.
     "docs/openapi.json",
+    // What a released `prk` wrote, recorded by `mise run fixtures:disk` and
+    // kept byte for byte: a session file ends without a newline because the
+    // release wrote it that way, and the reader is tested against exactly that.
+    "crates/prk/tests/fixtures/on-disk/**",
   ],
   "overrides": [
     {

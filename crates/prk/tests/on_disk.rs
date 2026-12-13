@@ -18,12 +18,19 @@
 //!
 //! A release before profiles (2026.1004.0) has no `profile list` to record.
 //! Its one session must read as the `default` profile for the URL it holds.
+//!
+//! A URL form the release refused when typed is recorded as `refused.json`
+//! (the form and the release's error) in place of a configuration: that
+//! release wrote nothing for it, so there is nothing of it to read.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use serde_json::Value;
+
+/// The latest CLI release, whose fixtures every build must have.
+const LATEST: &str = "v2026.1213.0";
 
 /// The fixture tree.
 fn fixtures() -> PathBuf {
@@ -258,10 +265,14 @@ fn remove_each(case: &str, staged: &Staged, expected: &[Value]) {
 fn every_released_layout_reads_as_its_release_read_it() {
     let cases = cases();
     assert!(
-        cases.iter().any(|(name, _)| name.starts_with("v2026.1119.0/")),
-        "the previous release's fixtures are missing"
+        cases.iter().any(|(name, _)| name.starts_with(&format!("{LATEST}/"))),
+        "the latest release's fixtures are missing"
     );
     for (case, dir) in &cases {
+        if dir.join("refused.json").exists() {
+            assert!(!dir.join("config").exists(), "{case}: a refused form with a configuration");
+            continue;
+        }
         let staged = stage(dir);
         let expect = dir.join("expect.json");
         if !expect.exists() {
@@ -345,16 +356,25 @@ fn a_session_this_build_writes_is_the_one_each_release_wrote() {
 }
 
 #[test]
-fn every_url_form_on_the_list_has_a_fixture_from_the_previous_release() {
+fn every_url_form_on_the_list_has_a_fixture_from_each_release_with_profiles() {
     // A new line in urls.txt is a case only once `mise run fixtures:disk` has
-    // recorded it; this is what says it has not been.
+    // recorded it, as what the release stored or as its refusal; this is what
+    // says it has not been.
     let urls = std::fs::read_to_string(fixtures().join("urls.txt")).unwrap();
-    let recorded: Vec<String> = cases()
+    let forms = urls
+        .lines()
+        .filter(|line| !line.trim().is_empty() && !line.trim_start().starts_with('#'))
+        .count();
+    let cases = cases();
+    let releases: BTreeSet<&str> = cases
         .iter()
-        .filter(|(name, _)| name.starts_with("v2026.1119.0/url-"))
-        .map(|(name, _)| name.clone())
+        .filter(|(name, _)| name.contains("/url-"))
+        .filter_map(|(name, _)| name.split('/').next())
         .collect();
-    let forms =
-        urls.lines().filter(|line| !line.trim().is_empty() && !line.trim_start().starts_with('#'));
-    assert_eq!(recorded.len(), forms.count(), "urls.txt and the recorded url-* cases disagree");
+    assert!(releases.contains(LATEST), "the latest release recorded no URL form");
+    for release in releases {
+        let prefix = format!("{release}/url-");
+        let recorded = cases.iter().filter(|(name, _)| name.starts_with(&prefix)).count();
+        assert_eq!(recorded, forms, "{release}: urls.txt and the recorded url-* cases disagree");
+    }
 }

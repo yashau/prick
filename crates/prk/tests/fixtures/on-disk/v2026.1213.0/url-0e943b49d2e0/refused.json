@@ -1,0 +1,4 @@
+{
+  "url": "http://localhost:",
+  "error": "error: `http://localhost:` is not a server URL; expected something like https://prick.example.com"
+}

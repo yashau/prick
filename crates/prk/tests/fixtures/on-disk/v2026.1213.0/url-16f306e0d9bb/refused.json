@@ -1,0 +1,4 @@
+{
+  "url": "https://prick.example.com:443:443",
+  "error": "error: `https://prick.example.com:443:443` is not a server URL; expected something like https://prick.example.com"
+}

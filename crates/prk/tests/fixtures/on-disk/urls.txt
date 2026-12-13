@@ -20,7 +20,8 @@ http://localhost:8787
 http://[::1]:8787
 
 # Forms the stricter check added after 2026.1119.0 refuses when typed (#74), and
-# which that release stored anyway (#81).
+# which that release stored anyway (#81). A release that refuses one records the
+# refusal, <release>/url-<hash>/refused.json.
 https://prick.example.com:
 https://prick.example.com:/
 http://localhost:

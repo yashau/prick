@@ -1,0 +1,4 @@
+{
+  "url": "https://[::1]x",
+  "error": "error: `https://[::1]x` is not a server URL; expected something like https://prick.example.com"
+}

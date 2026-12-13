@@ -18,7 +18,9 @@
 // resolve the same way.
 //
 // The URL forms come from crates/prk/tests/fixtures/on-disk/urls.txt, one per
-// line; a new form is one line there and a re-run here. The other shapes --
+// line; a new form is one line there and a re-run here. A form the release
+// refuses when typed is recorded as that refusal, `refused.json`, since it
+// writes nothing for it. The other shapes --
 // sign-ins, two servers, defaults, a rename, project pins -- are the
 // scenarios below.
 //
@@ -203,16 +205,16 @@ async function startStub({ port, instance }) {
 }
 
 /**
- * Runs the binary, failing loudly on a non-zero exit.
+ * Runs the binary and reports how it exited.
  *
  * Asynchronous, because the stub it may talk to is served from this process.
  *
  * @param {string} prk
  * @param {string[]} args
  * @param {{ config: string, cwd?: string, home: string }} where
- * @returns {Promise<string>} stdout
+ * @returns {Promise<{ code: number | null, stdout: string, stderr: string }>}
  */
-async function run(prk, args, where) {
+async function attempt(prk, args, where) {
   const child = spawn(prk, ['--no-input', '--color', 'never', ...args], {
     cwd: where.cwd ?? where.home,
     env: { PATH: process.env.PATH ?? '', HOME: where.home, PRK_CONFIG_DIR: where.config },
@@ -223,8 +225,38 @@ async function run(prk, args, where) {
   child.stdout.on('data', (chunk) => (stdout += chunk.toString()));
   child.stderr.on('data', (chunk) => (stderr += chunk.toString()));
   const [code] = await once(child, 'close');
+  return { code, stdout, stderr };
+}
+
+/**
+ * Runs the binary, failing loudly on a non-zero exit.
+ *
+ * @param {string} prk
+ * @param {string[]} args
+ * @param {{ config: string, cwd?: string, home: string }} where
+ * @returns {Promise<string>} stdout
+ */
+async function run(prk, args, where) {
+  const { code, stdout, stderr } = await attempt(prk, args, where);
   if (code !== 0) throw new Error(`prk ${args.join(' ')} exited ${code}:\n${stderr}`);
   return stdout;
+}
+
+/**
+ * The error of a `prk profile add` that refused its URL as not a server URL,
+ * or null for any other outcome.
+ *
+ * A release that checks a typed URL refuses some forms in urls.txt outright,
+ * as a usage error (exit 2) that names the URL. Any other failure is a broken
+ * recording and stays one. The whole message is kept: the URL it quotes may
+ * itself hold a newline.
+ *
+ * @param {{ code: number | null, stderr: string }} outcome
+ * @returns {string | null}
+ */
+export function urlRefusal({ code, stderr }) {
+  if (code !== 2 || !stderr.includes(' is not a server URL')) return null;
+  return stderr.trim();
 }
 
 /** `prk login`, with this process playing the browser. */
@@ -260,6 +292,10 @@ function hasProfiles(prk) {
 /**
  * Records one case: runs `steps` against a fresh directory, then copies what
  * the binary wrote into the fixture tree with its own account of it.
+ *
+ * Where `steps` returns `{ refused }` -- a URL form the release refused, with
+ * its error line -- the case is that refusal instead: `refused.json`, and no
+ * configuration, since the release wrote none.
  */
 async function record(prk, release, name, steps, scratch) {
   const home = join(scratch, name);
@@ -275,11 +311,21 @@ async function record(prk, release, name, steps, scratch) {
   if (init.status !== 0) throw new Error(`git init failed: ${init.stderr}`);
   if (!existsSync(join(where.project, '.git'))) throw new Error('git init made no repository');
   writeFileSync(join(where.project, '.gitignore'), '.prick.local.toml\n');
-  await steps(where);
+  const outcome = await steps(where);
 
   const out = join(FIXTURES, release, name);
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
+  if (outcome?.refused) {
+    if (existsSync(join(where.config, 'config.toml'))) {
+      throw new Error(
+        `${release}/${name}: the release refused the URL and still wrote config.toml`,
+      );
+    }
+    writeFileSync(join(out, 'refused.json'), `${JSON.stringify(outcome.refused, null, 2)}\n`);
+    process.stdout.write(`  ${release}/${name} (refused)\n`);
+    return;
+  }
   if (existsSync(where.config)) cpSync(where.config, join(out, 'config'), { recursive: true });
   // Not the `.gitignore`: committed beside the fixture, it would make git skip
   // the `.prick.local.toml` it ignores. The test writes its own.
@@ -355,7 +401,17 @@ async function recordAll(prk, release, scratch) {
           prk,
           release,
           urlCaseName(url),
-          (w) => run(prk, ['profile', 'add', 'p', url], w),
+          async (w) => {
+            const outcome = await attempt(prk, ['profile', 'add', 'p', url], w);
+            if (outcome.code === 0) return undefined;
+            const error = urlRefusal(outcome);
+            if (error === null) {
+              throw new Error(
+                `prk profile add p ${url} exited ${outcome.code}:\n${outcome.stderr}`,
+              );
+            }
+            return { refused: { url, error } };
+          },
           scratch,
         );
       }
