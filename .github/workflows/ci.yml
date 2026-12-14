@@ -317,12 +317,9 @@ jobs:
           shared-key: test-${{ matrix.os }}${{ matrix.os == 'windows-2025' && '-clippy' || '' }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
           # Leave ~/.cargo/bin out of the cache: it holds rustup and its proxies,
-          # never a tool of ours. mise-action exports CARGO_HOME, so the next
-          # mise call runs rustup from ~/.cargo/bin instead of the image's. With
-          # this dir cached, that rustup is a binary restored from the cache, and
-          # macOS killed it at exec (SIGKILL in 16ms, run 48667316925). Without
-          # the cache, mise installs rustup into ~/.cargo/bin from the official
-          # installer on every run.
+          # never a tool of ours, and every runner image brings its own rustup.
+          # A rustup binary restored from the cache is one macOS kills at exec
+          # (SIGKILL in 16ms, run 48667316925).
           cache-bin: false
       - run: mise run test:rust
       # Writes a proxy into the runner's Internet Options and expects the client
