@@ -42,8 +42,10 @@ env:
   # `mise run` then executes through that binary -- here, inside the job holding
   # the Cloudflare deploy credentials. Same pin as ci.yml and cli-release.yml,
   # and the same reasoning; the longer note is in ci.yml, with the reason for
-  # `minimum_release_age: ""`, and the three move together.
-  PINNED_MISE_VERSION: "2026.12.5"
+  # `minimum_release_age: ""`, and the three move together. 2026.12.8 is an
+  # owner-approved exception to the 3-day cooldown, made on 2026-12-14 (the
+  # release clears it on 2026-12-17).
+  PINNED_MISE_VERSION: "2026.12.8"
 
   # The version is derived from the tag, in UTC like everything else.
   TZ: UTC

@@ -67,11 +67,13 @@ env:
   # rather than six to keep in step. ci.yml and docs-release.yml carry the same
   # pin, and the three move together.
   #
-  # NOT the newest release, deliberately -- see the longer note in ci.yml.
-  # 2026.12.5 is the newest that has cleared the 72-hour cooldown
-  # `pnpm-workspace.yaml` applies to every npm dependency. The
-  # `minimum_release_age: ""` beside each use is explained there too.
-  PINNED_MISE_VERSION: "2026.12.5"
+  # Normally NOT the newest release, deliberately -- see the longer note in
+  # ci.yml: the pin moves only to a release that has cleared the 72-hour
+  # cooldown `pnpm-workspace.yaml` applies to every npm dependency. 2026.12.8 is
+  # an owner-approved exception to the 3-day cooldown, made on 2026-12-14 (the
+  # release clears it on 2026-12-17). The `minimum_release_age: ""` beside each
+  # use is explained there too.
+  PINNED_MISE_VERSION: "2026.12.8"
 
   CARGO_INCREMENTAL: "0"
   CARGO_TERM_COLOR: always
